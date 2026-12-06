@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !linux && !darwin
 
 package lootsplit
 
@@ -7,35 +7,18 @@ import (
 	"errors"
 )
 
-// NetInterface describes a network adapter for non-Windows stubs.
-type NetInterface struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Loopback    bool   `json:"loopback"`
-	Up          bool   `json:"up"`
-}
-
-// CaptureStatus reports capture subsystem readiness.
-type CaptureStatus struct {
-	NpcapAvailable   bool           `json:"npcap_available"`
-	ActiveCapture    bool           `json:"active_capture"`
-	Error            string         `json:"error,omitempty"`
-	ActiveInterfaces []string       `json:"active_interfaces"`
-	AllInterfaces    []NetInterface `json:"all_interfaces"`
-}
-
-// ListInterfaces is only implemented on Windows Npcap targets.
+// ListInterfaces is implemented on Windows, Linux, and macOS.
 func ListInterfaces() ([]NetInterface, error) {
-	return nil, errors.New("live Npcap capture is supported on Windows only")
+	return nil, errors.New("live packet capture is supported on Windows, Linux, and macOS")
 }
 
-// CheckNpcapAvailable always returns false on non-Windows targets.
+// CheckNpcapAvailable returns false on unsupported platforms.
 func CheckNpcapAvailable() (bool, error) {
-	return false, errors.New("live Npcap capture is supported on Windows only")
+	return false, errors.New("live packet capture is supported on Windows, Linux, and macOS")
 }
 
-// StartCapture returns graceful non-Windows status so tests and UI work in demo mode.
+// StartCapture returns graceful status so tests and UI work in demo mode on unsupported platforms.
 func StartCapture(_ context.Context, _ string, _ func([]byte)) (CaptureStatus, error) {
-	err := errors.New("live Npcap capture is supported on Windows only")
+	err := errors.New("live packet capture is supported on Windows, Linux, and macOS")
 	return CaptureStatus{NpcapAvailable: false, ActiveCapture: false, Error: err.Error()}, err
 }

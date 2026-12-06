@@ -320,17 +320,29 @@ func ensureNpcapInteractive(ui *ConsoleUI, noBrowser bool) (bool, error) {
 		return true, nil
 	}
 
-	ui.PrintNpcapGuide(npcapDownloadURL)
-	if !noBrowser {
-		openBrowser(npcapDownloadURL)
+	if runtime.GOOS == "windows" {
+		ui.PrintNpcapGuide(npcapDownloadURL)
+		if !noBrowser {
+			openBrowser(npcapDownloadURL)
+		}
+	} else {
+		_, checkErr := lootsplit.CheckNpcapAvailable()
+		ui.PrintCapturePermissionGuide(runtime.GOOS, checkErr)
 	}
 
 	scanner := bufio.NewScanner(os.Stdin)
 	for {
-		fmt.Print(ui.tr(
-			"Kurulum bittiyse [Enter] ile tekrar deneyin | [D] Demo modunda aç | [Q] Çıkış: ",
-			"Press [Enter] to retry after install | [D] Demo mode | [Q] Quit: ",
-		))
+		if runtime.GOOS == "windows" {
+			fmt.Print(ui.tr(
+				"Kurulum bittiyse [Enter] ile tekrar deneyin | [D] Demo modunda aç | [Q] Çıkış: ",
+				"Press [Enter] to retry after install | [D] Demo mode | [Q] Quit: ",
+			))
+		} else {
+			fmt.Print(ui.tr(
+				"İzin verdiyseniz [Enter] ile tekrar deneyin | [D] Demo modunda aç | [Q] Çıkış: ",
+				"Press [Enter] to retry after granting permission | [D] Demo mode | [Q] Quit: ",
+			))
+		}
 		if !scanner.Scan() {
 			return false, fmt.Errorf("input stream closed")
 		}
@@ -342,12 +354,12 @@ func ensureNpcapInteractive(ui *ConsoleUI, noBrowser bool) (bool, error) {
 			return false, errors.New(ui.tr("kullanıcı demo modunu seçti", "user selected demo mode"))
 		default:
 			if ok, err := lootsplit.CheckNpcapAvailable(); ok {
-				ui.LogEvent("ok", ui.tr("Npcap algılandı! Canlı yakalama başlatılıyor...", "Npcap detected! Starting live capture..."))
+				ui.LogEvent("ok", ui.tr("Paket yakalama hazır! Canlı dinleme başlatılıyor...", "Packet capture ready! Starting live listener..."))
 				return true, nil
 			} else {
 				ui.LogEvent("warn", ui.tr(
-					fmt.Sprintf("Npcap hâlâ bulunamadı (%v). Kurulumu tamamlayıp tekrar deneyin.", err),
-					fmt.Sprintf("Npcap still not found (%v). Finish installing and try again.", err),
+					fmt.Sprintf("Yakalama hâlâ başlatılamadı (%v). Tekrar deneyin veya [D] ile Demo moduna geçin.", err),
+					fmt.Sprintf("Capture still unavailable (%v). Retry or press [D] for Demo mode.", err),
 				))
 			}
 		}

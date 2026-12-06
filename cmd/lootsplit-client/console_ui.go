@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -190,6 +191,54 @@ func (u *ConsoleUI) PrintNpcapGuide(downloadURL string) {
 	u.printBox(u.tr("NPCAP KURULUM REHBERİ", "NPCAP SETUP REQUIRED"), "31", lines)
 }
 
+// PrintCapturePermissionGuide prints OS-specific capture permission instructions on Linux/macOS.
+func (u *ConsoleUI) PrintCapturePermissionGuide(goos string, reason error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	errMsg := ""
+	if reason != nil {
+		errMsg = reason.Error()
+	}
+
+	var lines []string
+	if goos == "darwin" {
+		lines = []string{
+			u.cRed(u.tr(
+				"macOS canlı paket yakalama (/dev/bpf) izni gerekli.",
+				"macOS live packet capture (/dev/bpf) permission required.",
+			)),
+			u.tr(
+				"Çözüm 1: 'sudo ./aegis-lootsplit-macos-arm64' ile çalıştırın.",
+				"Option 1: Run with 'sudo ./aegis-lootsplit-macos-arm64'.",
+			),
+			u.tr(
+				"Çözüm 2: Wireshark ChmodBPF kurup yeniden deneyin.",
+				"Option 2: Install Wireshark ChmodBPF and retry.",
+			),
+		}
+	} else {
+		lines = []string{
+			u.cRed(u.tr(
+				"Linux canlı paket yakalama (AF_PACKET) yetkisi gerekli.",
+				"Linux live packet capture (AF_PACKET) permission required.",
+			)),
+			u.tr(
+				"Tek seferlik: 'sudo setcap cap_net_raw+ep ./aegis-lootsplit-linux-amd64'",
+				"One-time grant: 'sudo setcap cap_net_raw+ep ./aegis-lootsplit-linux-amd64'",
+			),
+			u.tr(
+				"Veya doğrudan: 'sudo ./aegis-lootsplit-linux-amd64' ile çalıştırın.",
+				"Or run directly with: 'sudo ./aegis-lootsplit-linux-amd64'.",
+			),
+		}
+	}
+	if errMsg != "" {
+		lines = append(lines, u.cMuted(errMsg))
+	}
+	u.printBox(u.tr("PAKET YAKALAMA İZNİ GEREKLİ", "CAPTURE PERMISSION REQUIRED"), "31", lines)
+}
+
 // PrintOnlineSession prints the online session card with full Admin/Viewer URLs and hotkeys.
 func (u *ConsoleUI) PrintOnlineSession(sess lootsplit.CloudSession, catalogCount int, capStatus lootsplit.CaptureStatus) {
 	u.mu.Lock()
@@ -255,11 +304,18 @@ func (u *ConsoleUI) PrintOfflineSession(localURL, reason string, catalogCount in
 }
 
 func (u *ConsoleUI) captureLabel(capStatus lootsplit.CaptureStatus) string {
+	driver := "Npcap"
+	switch runtime.GOOS {
+	case "linux":
+		driver = "AF_PACKET"
+	case "darwin":
+		driver = "BPF"
+	}
 	if capStatus.ActiveCapture {
-		return u.cGreen(fmt.Sprintf("Npcap (%d NIC)", len(capStatus.ActiveInterfaces)))
+		return u.cGreen(fmt.Sprintf("%s (%d NIC)", driver, len(capStatus.ActiveInterfaces)))
 	}
 	if capStatus.NpcapAvailable {
-		return u.cAmber(u.tr("Npcap Hazır (Adaptör Yok)", "Npcap Ready (No Adapter)"))
+		return u.cAmber(u.tr(driver+" Hazır (Adaptör Yok)", driver+" Ready (No Adapter)"))
 	}
 	return u.cAmber(u.tr("Demo / Manuel Mod", "Demo / Manual Mode"))
 }

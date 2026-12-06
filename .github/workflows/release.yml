@@ -11,10 +11,10 @@ permissions:
 
 jobs:
   build:
-    name: Test & Build Windows Binary
+    name: Test & Cross-Compile All Platforms
     runs-on: windows-latest
     outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      win-artifact-id: ${{ steps.upload_win64.outputs.artifact-id }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,33 +31,56 @@ jobs:
         run: go install github.com/tc-hib/go-winres@latest
 
       - name: Generate Windows resources (.syso)
-        run: go-winres make --in winres/winres.json --out cmd/lootsplit-client/rsrc --arch amd64
+        run: go-winres make --in winres/winres.json --out cmd/lootsplit-client/rsrc --arch amd64,arm64
 
-      - name: Build Windows executable
+      - name: Cross-compile Windows, Linux, and macOS binaries
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          go build -trimpath -o dist/aegis-lootsplit.exe ./cmd/lootsplit-client
-          $hash = (Get-FileHash dist/aegis-lootsplit.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  aegis-lootsplit.exe" | Set-Content -Encoding ASCII dist/SHA256SUMS.txt
+          $env:CGO_ENABLED = "0"
 
-      - name: Upload build artifact
-        id: upload
+          $targets = @(
+            @{ GOOS = "windows"; GOARCH = "amd64"; Out = "dist/aegis-lootsplit-windows-amd64.exe" },
+            @{ GOOS = "windows"; GOARCH = "arm64"; Out = "dist/aegis-lootsplit-windows-arm64.exe" },
+            @{ GOOS = "linux";   GOARCH = "amd64"; Out = "dist/aegis-lootsplit-linux-amd64" },
+            @{ GOOS = "linux";   GOARCH = "arm64"; Out = "dist/aegis-lootsplit-linux-arm64" },
+            @{ GOOS = "darwin";  GOARCH = "arm64"; Out = "dist/aegis-lootsplit-macos-arm64" },
+            @{ GOOS = "darwin";  GOARCH = "amd64"; Out = "dist/aegis-lootsplit-macos-amd64" }
+          )
+
+          foreach ($t in $targets) {
+            $env:GOOS = $t.GOOS
+            $env:GOARCH = $t.GOARCH
+            Write-Host "Building $($t.Out) ($($t.GOOS)/$($t.GOARCH))..."
+            go build -trimpath -o $t.Out ./cmd/lootsplit-client
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+          # Keep a friendly default copy for SignPath Windows amd64 signing
+          Copy-Item -Force dist/aegis-lootsplit-windows-amd64.exe dist/aegis-lootsplit.exe
+
+          Get-ChildItem dist | Where-Object { $_.Name -ne "SHA256SUMS.txt" } | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Set-Content -Encoding ASCII dist/SHA256SUMS.txt
+
+      - name: Upload Windows amd64 artifact (for SignPath)
+        id: upload_win64
         uses: actions/upload-artifact@v4
         with:
           name: aegis-lootsplit-windows-amd64
           path: dist/aegis-lootsplit.exe
           if-no-files-found: error
 
-      - name: Upload checksum artifact
+      - name: Upload all platform binaries
         uses: actions/upload-artifact@v4
         with:
-          name: aegis-lootsplit-checksums
-          path: dist/SHA256SUMS.txt
+          name: aegis-lootsplit-all-platforms
+          path: dist/
           if-no-files-found: error
 
   sign:
-    name: Sign with SignPath Foundation
+    name: Sign Windows Binary with SignPath Foundation
     needs: build
     if: vars.SIGNPATH_ENABLED == 'true'
     runs-on: ubuntu-latest
@@ -69,24 +92,19 @@ jobs:
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
-          github-artifact-id: ${{ needs.build.outputs.artifact-id }}
+          github-artifact-id: ${{ needs.build.outputs.win-artifact-id }}
           wait-for-completion: true
           output-artifact-directory: signed-dist
 
-      - name: Generate SHA256 for signed binary
-        run: |
-          cd signed-dist
-          sha256sum aegis-lootsplit.exe > SHA256SUMS.txt
-
-      - name: Upload signed artifact
+      - name: Upload signed Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: aegis-lootsplit-signed
-          path: signed-dist/
+          path: signed-dist/aegis-lootsplit.exe
           if-no-files-found: error
 
   release:
-    name: Publish GitHub Release
+    name: Publish Multi-OS GitHub Release
     needs: [build, sign]
     if: |
       always() &&
@@ -95,31 +113,40 @@ jobs:
       startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - name: Download signed artifact
+      - name: Download all platform binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: aegis-lootsplit-all-platforms
+          path: release-files
+
+      - name: Replace Windows amd64 binary with signed version (if signed)
         if: needs.sign.result == 'success'
         uses: actions/download-artifact@v4
         with:
           name: aegis-lootsplit-signed
-          path: release-files
+          path: release-files/signed
 
-      - name: Download unsigned build artifact
-        if: needs.sign.result != 'success'
-        uses: actions/download-artifact@v4
-        with:
-          name: aegis-lootsplit-windows-amd64
-          path: release-files
-
-      - name: Download checksums (unsigned fallback)
-        if: needs.sign.result != 'success'
-        uses: actions/download-artifact@v4
-        with:
-          name: aegis-lootsplit-checksums
-          path: release-files
+      - name: Finalize release files and checksums
+        run: |
+          cd release-files
+          if [ -f signed/aegis-lootsplit.exe ]; then
+            cp -f signed/aegis-lootsplit.exe aegis-lootsplit.exe
+            cp -f signed/aegis-lootsplit.exe aegis-lootsplit-windows-amd64.exe
+            rm -rf signed
+          fi
+          chmod +x aegis-lootsplit-linux-* aegis-lootsplit-macos-* || true
+          sha256sum aegis-lootsplit* | grep -v SHA256SUMS.txt > SHA256SUMS.txt
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             release-files/aegis-lootsplit.exe
+            release-files/aegis-lootsplit-windows-amd64.exe
+            release-files/aegis-lootsplit-windows-arm64.exe
+            release-files/aegis-lootsplit-linux-amd64
+            release-files/aegis-lootsplit-linux-arm64
+            release-files/aegis-lootsplit-macos-arm64
+            release-files/aegis-lootsplit-macos-amd64
             release-files/SHA256SUMS.txt
           generate_release_notes: true

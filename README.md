@@ -1,9 +1,10 @@
 # AEGIS Lootsplit
 
-Passive, zero-dependency **Albion Online Protocol18** chest reader & balanced loot splitter for Windows.
+Passive, zero-dependency **Albion Online Protocol18** chest reader & balanced loot splitter for **Windows, macOS, and Linux**.
 
 - **Website**: https://albion-online-bot.com.tr
 - **Live Hub**: https://albion-online-bot.com.tr/lootsplit
+- **Releases**: https://github.com/hsghxfhm-boop/Albion-online-lootsplit/releases
 - **Discord**: https://discord.gg/FSGQNdFz9N
 
 ---
@@ -11,23 +12,43 @@ Passive, zero-dependency **Albion Online Protocol18** chest reader & balanced lo
 ## Features / Özellikler
 
 - **Zero Third-Party Dependencies**: Built purely with the Go standard library (`go.mod` has zero external `require` packages) + an embedded item catalog (`items_index.tsv.gz`).
-- **Passive & TOS-Safe**: Reads UDP `5055/5056` Photon Protocol18 packets via **Npcap (`wpcap.dll`)** without touching game memory or client files.
+- **Cross-Platform Native Capture (No `libpcap` / CGO required)**:
+  - **Windows** (`amd64`, `arm64`): Passive UDP `5055/5056` capture via Npcap (`wpcap.dll`).
+  - **Linux** (`amd64`, `arm64` — incl. Steam Deck): Native `AF_PACKET` raw socket capture.
+  - **macOS** (`arm64` Apple Silicon, `amd64` Intel): Native `/dev/bpf*` capture.
+- **5-Column Albion Grid + Row-Col Coordinates**: Mirrors Albion Online's 5-column chest layout (`1-1`, `2-3`, etc.), with an interactive **Stack Split Guide** (`x48/240`) and scanned chest switcher right above the item grid.
 - **Instant Admin & Viewer Links (24h TTL)**:
   - **Admin Link** (`?admin=...`): Full split controls (player count/weights, repair cost, guild tax, outlier separation, stack splitting, manual price override, item lock/exclude, multi-chest merge).
   - **Viewer Link**: Read-only live updates via SSE — party members can highlight their own assigned slots.
   - **Exclusive Ingest Token**: Only the Go process that created the session holds the in-memory `ingest_token` to push chest items.
 - **Automatic Offline Fallback**: If the website is unreachable on startup (or `--offline` is passed), the client automatically starts a 100% local web UI at `http://127.0.0.1:17777`.
 - **Single-Instance Lock**: Re-launching the binary reopens the active session in your browser instead of creating a duplicate session.
-- **Auto System Language (TR / EN)**: Automatically matches Windows UI language or accepts `--lang tr` / `--lang en`.
+- **Auto System Language (TR / EN)**: Automatically matches system language or accepts `--lang tr` / `--lang en`.
 
 ---
 
 ## Quick Start
 
+### Windows
 1. **Install Npcap** from https://npcap.com/#download (if missing, the app opens this page automatically and lets you retry with `Enter`).
    - During setup, keep default options — **do not** check *"Restrict Npcap driver's access to Administrators only"*.
-2. **Download** the latest `aegis-lootsplit.exe` from [Releases](../../releases) or https://albion-online-bot.com.tr/lootsplit.
-3. **Run `aegis-lootsplit.exe`** and open any chest in Albion Online.
+2. **Download** `aegis-lootsplit-windows-amd64.exe` (or `aegis-lootsplit.exe`) from [Releases](../../releases).
+3. **Run it** and open any chest in Albion Online.
+
+### Linux (Ubuntu / Arch / Steam Deck)
+```bash
+chmod +x aegis-lootsplit-linux-amd64
+# Grant one-time raw packet capture capability (or run with sudo):
+sudo setcap cap_net_raw+ep ./aegis-lootsplit-linux-amd64
+./aegis-lootsplit-linux-amd64
+```
+
+### macOS (Apple Silicon & Intel)
+```bash
+chmod +x aegis-lootsplit-macos-arm64
+# Run with sudo (or install Wireshark's ChmodBPF):
+sudo ./aegis-lootsplit-macos-arm64
+```
 
 ### CLI Flags
 
