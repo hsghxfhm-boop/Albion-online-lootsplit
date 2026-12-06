@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -21,10 +22,31 @@ import (
 )
 
 const (
-	defaultSiteURL     = "https://albion-online-bot.com.tr"
-	npcapDownloadURL   = "https://npcap.com/#download"
-	clientVersionLabel = "2.5.0"
+	defaultSiteURL   = "https://albion-online-bot.com.tr"
+	npcapDownloadURL = "https://npcap.com/#download"
 )
+
+var clientVersionLabel = "2.5.2"
+
+type updateTargetStore struct {
+	mu          sync.RWMutex
+	downloadURL string
+}
+
+func (s *updateTargetStore) Get() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.downloadURL
+}
+
+func (s *updateTargetStore) Set(u string) {
+	if strings.TrimSpace(u) == "" {
+		return
+	}
+	s.mu.Lock()
+	s.downloadURL = strings.TrimSpace(u)
+	s.mu.Unlock()
+}
 
 func main() {
 	port := flag.Int("port", 17777, "Local HTTP UI port (127.0.0.1) for offline fallback")
@@ -32,6 +54,7 @@ func main() {
 	demo := flag.Bool("demo", false, "Preload a 22-item demo chest on startup")
 	offline := flag.Bool("offline", false, "Force local offline mode without contacting the website")
 	noNpcap := flag.Bool("no-npcap", false, "Skip interactive Npcap check prompt")
+	noUpdateCheck := flag.Bool("no-update-check", false, "Disable background update check on startup")
 	apiURLFlag := flag.String("api-url", "", "Website base URL (overrides AEGIS_API_URL)")
 	langFlag := flag.String("lang", "", "Console language (tr, en, or empty for auto-detect)")
 	opcodesPath := flag.String("opcodes", "opcodes.json", "Optional JSON file for Photon EventCode overrides")
@@ -133,7 +156,23 @@ func main() {
 	}
 
 	siteURL := resolveAPIURL(*apiURLFlag)
+	updateStore := &updateTargetStore{downloadURL: siteURL + "/lootsplit"}
 	var offlineReason string
+
+	if !*noUpdateCheck {
+		go func() {
+			info, err := lootsplit.CheckForUpdate(ctx, siteURL, clientVersionLabel)
+			if err != nil {
+				return
+			}
+			if info.DownloadPageURL != "" {
+				updateStore.Set(info.DownloadPageURL)
+			}
+			if info.UpdateAvailable {
+				ui.PrintUpdateNotice(info)
+			}
+		}()
+	}
 
 	if !*offline {
 		clientMeta := map[string]any{
@@ -160,7 +199,7 @@ func main() {
 				openBrowser(sess.AdminURL)
 			}
 
-			startInteractiveSessionLoops(ctx, stop, ui, tracker, capStatus, true, sess.ViewerURL, sess.AdminURL)
+			startInteractiveSessionLoops(ctx, stop, ui, tracker, capStatus, true, sess.ViewerURL, sess.AdminURL, updateStore)
 			cloudClient.RunSyncLoop(ctx, tracker, capStatus)
 			ui.Finish()
 			return
@@ -219,7 +258,7 @@ func main() {
 		openBrowser(url)
 	}
 
-	startInteractiveSessionLoops(ctx, stop, ui, tracker, capStatus, false, url, url)
+	startInteractiveSessionLoops(ctx, stop, ui, tracker, capStatus, false, url, url, updateStore)
 
 	<-ctx.Done()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -237,6 +276,7 @@ func startInteractiveSessionLoops(
 	online bool,
 	shareURL string,
 	adminOrLocalURL string,
+	updateStore *updateTargetStore,
 ) {
 	ui.RenderStatusLine(tracker.Snapshot(), capStatus, online)
 
@@ -279,6 +319,11 @@ func startInteractiveSessionLoops(
 		case 'o', 'O':
 			openBrowser(adminOrLocalURL)
 			ui.ShowToast(ui.tr("Panel tarayıcıda açılıyor...", "Opening panel in browser..."), 3*time.Second)
+			ui.RenderStatusLine(tracker.Snapshot(), capStatus, online)
+		case 'u', 'U':
+			target := updateStore.Get()
+			openBrowser(target)
+			ui.ShowToast(ui.tr("Güncelleme sayfası açılıyor: "+target, "Opening update page: "+target), 3*time.Second)
 			ui.RenderStatusLine(tracker.Snapshot(), capStatus, online)
 		case 'w', 'W':
 			openBrowser(brandWebsiteURL)

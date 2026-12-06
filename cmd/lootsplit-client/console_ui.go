@@ -320,18 +320,60 @@ func (u *ConsoleUI) captureLabel(capStatus lootsplit.CaptureStatus) string {
 	return u.cAmber(u.tr("Demo / Manuel Mod", "Demo / Manual Mode"))
 }
 
+// PrintUpdateNotice renders a non-blocking update banner safely above the live status line.
+func (u *ConsoleUI) PrintUpdateNotice(info lootsplit.UpdateInfo) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	if u.statusActive && u.ansi {
+		fmt.Fprint(u.out, "\r\x1b[2K")
+	} else if u.statusActive {
+		fmt.Fprintln(u.out)
+	}
+
+	pageURL := info.DownloadPageURL
+	if pageURL == "" {
+		pageURL = brandWebsiteURL + "/lootsplit"
+	}
+
+	lines := []string{
+		fmt.Sprintf("%s  %s -> %s",
+			u.cGold(u.tr("Yeni sürüm yayınlandı:", "New version released:")),
+			u.cMuted("v"+strings.TrimPrefix(info.CurrentVersion, "v")),
+			u.cGreen(info.LatestVersion),
+		),
+		fmt.Sprintf("%s  %s",
+			u.cSky(u.tr("İndir :", "Get   :")),
+			u.cBold(pageURL),
+		),
+		u.cMuted(u.tr(
+			"İndirme sayfasını tarayıcıda açmak için [U] + Enter tuşlayın.",
+			"Press [U] + Enter to open the download page in your browser.",
+		)),
+	}
+	u.printBox(u.tr("YENİ SÜRÜM MEVCUT", "UPDATE AVAILABLE"), "33", lines)
+
+	if u.statusActive && u.lastStatus != "" {
+		if u.ansi {
+			fmt.Fprint(u.out, u.lastStatus)
+		} else {
+			fmt.Fprintln(u.out, u.lastStatus)
+		}
+	}
+}
+
 func (u *ConsoleUI) printHotkeyBarLocked(online bool) {
 	if online {
 		bar := u.tr(
-			"Komut (+Enter): [C] İzleyici Kopyala  [A] Yönetici Kopyala  [O] Paneli Aç  [W] Web Sitesi  [D] Discord  [Q] Çıkış",
-			"Cmd (+Enter): [C] Copy Viewer  [A] Copy Admin  [O] Open Panel  [W] Website  [D] Discord  [Q] Quit",
+			"Komut (+Enter): [C] İzleyici  [A] Yönetici  [O] Panel  [U] Güncelle  [W] Site  [D] Discord  [Q] Çık",
+			"Cmd (+Enter): [C] Viewer  [A] Admin  [O] Panel  [U] Update  [W] Web  [D] Discord  [Q] Quit",
 		)
 		fmt.Fprintf(u.out, " %s %s\n", u.cGold("★"), u.cBold(bar))
 		return
 	}
 	bar := u.tr(
-		"Komut (+Enter): [C] Adresi Kopyala  [O] Paneli Aç  [W] Web Sitesi  [D] Discord  [Q] Çıkış",
-		"Cmd (+Enter): [C] Copy URL  [O] Open Panel  [W] Website  [D] Discord  [Q] Quit",
+		"Komut (+Enter): [C] Adres  [O] Panel  [U] Güncelle  [W] Site  [D] Discord  [Q] Çık",
+		"Cmd (+Enter): [C] URL  [O] Panel  [U] Update  [W] Web  [D] Discord  [Q] Quit",
 	)
 	fmt.Fprintf(u.out, " %s %s\n", u.cGold("★"), u.cBold(bar))
 }

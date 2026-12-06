@@ -38,6 +38,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $env:CGO_ENABLED = "0"
+          $ver = "$env:GITHUB_REF_NAME".TrimStart('v', 'V')
+          if (-not $ver) { $ver = "2.5.2" }
 
           $targets = @(
             @{ GOOS = "windows"; GOARCH = "amd64"; Out = "dist/aegis-lootsplit-windows-amd64.exe" },
@@ -51,8 +53,8 @@ jobs:
           foreach ($t in $targets) {
             $env:GOOS = $t.GOOS
             $env:GOARCH = $t.GOARCH
-            Write-Host "Building $($t.Out) ($($t.GOOS)/$($t.GOARCH))..."
-            go build -trimpath -o $t.Out ./cmd/lootsplit-client
+            Write-Host "Building $($t.Out) ($($t.GOOS)/$($t.GOARCH), v$ver)..."
+            go build -trimpath -ldflags "-X main.clientVersionLabel=$ver" -o $t.Out ./cmd/lootsplit-client
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 

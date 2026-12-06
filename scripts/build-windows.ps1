@@ -1,3 +1,7 @@
+param(
+    [string]$Version = "2.5.2"
+)
+
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
@@ -15,8 +19,9 @@ try {
     Write-Host "[build] Running unit tests..."
     go test -v ./...
 
-    Write-Host "[build] Compiling dist\aegis-lootsplit.exe..."
-    go build -trimpath -o dist\aegis-lootsplit.exe ./cmd/lootsplit-client
+    $cleanVer = $Version.TrimStart('v', 'V')
+    Write-Host "[build] Compiling dist\aegis-lootsplit.exe (v$cleanVer)..."
+    go build -trimpath -ldflags "-X main.clientVersionLabel=$cleanVer" -o dist\aegis-lootsplit.exe ./cmd/lootsplit-client
 
     $hash = (Get-FileHash dist\aegis-lootsplit.exe -Algorithm SHA256).Hash.ToLower()
     "$hash  aegis-lootsplit.exe" | Set-Content -Encoding ASCII dist\SHA256SUMS.txt
