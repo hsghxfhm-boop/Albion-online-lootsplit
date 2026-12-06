@@ -68,6 +68,15 @@ func copyToClipboard(text string) error {
 	return cmd.Run()
 }
 
+// openBrowserPlatform opens an already-sanitized HTTP(S) URL via cmd start so query strings (?admin=...) work reliably.
+func openBrowserPlatform(targetURL string) {
+	cmd := exec.Command("cmd")
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		CmdLine: `cmd /c start "" "` + targetURL + `"`,
+	}
+	_ = cmd.Start()
+}
+
 // startHotkeyReader reads single-letter commands from standard input (+ Enter).
 func startHotkeyReader(ctx context.Context, onKey func(byte)) {
 	go func() {

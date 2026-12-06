@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 )
 
@@ -53,6 +54,14 @@ func copyToClipboard(text string) error {
 		}
 	}
 	return errors.New("clipboard command not available")
+}
+
+func openBrowserPlatform(targetURL string) {
+	if runtime.GOOS == "darwin" {
+		_ = exec.Command("open", targetURL).Start()
+		return
+	}
+	_ = exec.Command("xdg-open", targetURL).Start()
 }
 
 func startHotkeyReader(ctx context.Context, onKey func(byte)) {

@@ -39,7 +39,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $env:CGO_ENABLED = "0"
           $ver = "$env:GITHUB_REF_NAME".TrimStart('v', 'V')
-          if (-not $ver) { $ver = "2.5.2" }
+          if (-not $ver) { $ver = "2.5.3" }
 
           $targets = @(
             @{ GOOS = "windows"; GOARCH = "amd64"; Out = "dist/aegis-lootsplit-windows-amd64.exe" },

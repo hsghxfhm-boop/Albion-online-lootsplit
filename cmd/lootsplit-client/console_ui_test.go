@@ -100,3 +100,29 @@ func TestConsoleUIUpdateNoticeWidthAndLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestSanitizeBrowserURL(t *testing.T) {
+	valid := []string{
+		"https://albion-online-bot.com.tr/lootsplit/live/abc?admin=secret_123&lang=tr",
+		"http://127.0.0.1:17777",
+	}
+	for _, u := range valid {
+		clean, ok := sanitizeBrowserURL(u)
+		if !ok || clean != u {
+			t.Fatalf("expected valid URL %q, got ok=%v clean=%q", u, ok, clean)
+		}
+	}
+
+	invalid := []string{
+		"",
+		"file:///C:/Windows",
+		"javascript:alert(1)",
+		"https://albion-online-bot.com.tr/\"calc.exe",
+		"https://albion-online-bot.com.tr/\ncalc",
+	}
+	for _, u := range invalid {
+		if _, ok := sanitizeBrowserURL(u); ok {
+			t.Fatalf("expected invalid URL %q to be rejected", u)
+		}
+	}
+}

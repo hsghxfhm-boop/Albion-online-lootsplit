@@ -9,8 +9,8 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
-	"os/exec"
 	"os/signal"
 	"runtime"
 	"strings"
@@ -26,7 +26,7 @@ const (
 	npcapDownloadURL = "https://npcap.com/#download"
 )
 
-var clientVersionLabel = "2.5.2"
+var clientVersionLabel = "2.5.3"
 
 type updateTargetStore struct {
 	mu          sync.RWMutex
@@ -411,13 +411,24 @@ func ensureNpcapInteractive(ui *ConsoleUI, noBrowser bool) (bool, error) {
 	}
 }
 
-func openBrowser(url string) {
-	switch runtime.GOOS {
-	case "windows":
-		_ = exec.Command("explorer", url).Start()
-	case "darwin":
-		_ = exec.Command("open", url).Start()
-	default:
-		_ = exec.Command("xdg-open", url).Start()
+func sanitizeBrowserURL(rawURL string) (string, bool) {
+	trimmed := strings.TrimSpace(rawURL)
+	if trimmed == "" || strings.ContainsAny(trimmed, "\"\r\n") {
+		return "", false
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Host == "" {
+		return "", false
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return "", false
+	}
+	return trimmed, true
+}
+
+func openBrowser(rawURL string) {
+	if clean, ok := sanitizeBrowserURL(rawURL); ok {
+		openBrowserPlatform(clean)
 	}
 }
