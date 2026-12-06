@@ -410,7 +410,7 @@ func (d *PhotonDecoder) handleReliablePayload(src []byte) (PhotonEvent, bool) {
 		buf := bytes.NewBuffer(data[3:]) // skip opCode(1) + LE returnCode(2)
 		if buf.Len() > 0 {
 			tc, _ := buf.ReadByte()
-			val := p18Deserialize(buf, tc)
+			val := p18Deserialize(buf, tc, &p18DecodeState{}, 0)
 			if arr, ok := val.([]string); ok {
 				return PhotonEvent{
 					MsgType:    photonMsgOpResponse,
@@ -420,7 +420,7 @@ func (d *PhotonDecoder) handleReliablePayload(src []byte) (PhotonEvent, bool) {
 				}, true
 			}
 		}
-		params := p18ReadParameterTable(buf)
+		params := p18ReadParameterTable(buf, &p18DecodeState{}, 0)
 		return PhotonEvent{
 			MsgType:    photonMsgOpResponse,
 			WireCode:   opCode,
@@ -462,17 +462,40 @@ func pAvailable(src []byte, offset, count int) bool {
 	return count >= 0 && offset >= 0 && len(src)-offset >= count
 }
 
-func deserializeP18ParameterTable(data []byte) map[byte]any {
-	return p18ReadParameterTable(bytes.NewBuffer(data))
+const (
+	maxP18Depth    = 16
+	maxP18Elements = 50000
+)
+
+type p18DecodeState struct {
+	elements int
 }
 
-func p18ReadParameterTable(buf *bytes.Buffer) map[byte]any {
+func (s *p18DecodeState) next(depth int) bool {
+	if s == nil || depth > maxP18Depth {
+		return false
+	}
+	s.elements++
+	return s.elements <= maxP18Elements
+}
+
+func deserializeP18ParameterTable(data []byte) map[byte]any {
+	return p18ReadParameterTable(bytes.NewBuffer(data), &p18DecodeState{}, 0)
+}
+
+func p18ReadParameterTable(buf *bytes.Buffer, state *p18DecodeState, depth int) map[byte]any {
+	if !state.next(depth) {
+		return nil
+	}
 	count := int(p18ReadCount(buf))
 	if count <= 0 || count > buf.Len()/2 || count > maxCollectionElements {
 		return nil
 	}
 	params := make(map[byte]any, count)
 	for i := 0; i < count && buf.Len() > 0; i++ {
+		if state.elements >= maxP18Elements {
+			break
+		}
 		key, err := buf.ReadByte()
 		if err != nil {
 			break
@@ -481,12 +504,15 @@ func p18ReadParameterTable(buf *bytes.Buffer) map[byte]any {
 		if err != nil {
 			break
 		}
-		params[key] = p18Deserialize(buf, tc)
+		params[key] = p18Deserialize(buf, tc, state, depth+1)
 	}
 	return params
 }
 
-func p18Deserialize(buf *bytes.Buffer, tc byte) any {
+func p18Deserialize(buf *bytes.Buffer, tc byte, state *p18DecodeState, depth int) any {
+	if !state.next(depth) {
+		return nil
+	}
 	if tc >= p18CustomSlimBase {
 		return p18DeserializeCustom(buf, tc)
 	}
@@ -534,12 +560,12 @@ func p18Deserialize(buf *bytes.Buffer, tc byte) any {
 	case p18Custom:
 		return p18DeserializeCustom(buf, 0)
 	case p18Dictionary, p18Hashtable:
-		return p18DeserializeDictionary(buf)
+		return p18DeserializeDictionary(buf, state, depth+1)
 	case p18ObjectArray:
-		return p18DeserializeObjectArray(buf)
+		return p18DeserializeObjectArray(buf, state, depth+1)
 	case p18OperationRequest:
 		opCode, _ := buf.ReadByte()
-		return map[string]any{"operationCode": opCode, "parameters": p18ReadParameterTable(buf)}
+		return map[string]any{"operationCode": opCode, "parameters": p18ReadParameterTable(buf, state, depth+1)}
 	case p18OperationResp:
 		if buf.Len() < 3 {
 			return nil
@@ -549,7 +575,7 @@ func p18Deserialize(buf *bytes.Buffer, tc byte) any {
 		debugMsg := ""
 		if buf.Len() > 0 {
 			dtc, _ := buf.ReadByte()
-			if s, ok := p18Deserialize(buf, dtc).(string); ok {
+			if s, ok := p18Deserialize(buf, dtc, state, depth+1).(string); ok {
 				debugMsg = s
 			}
 		}
@@ -557,11 +583,11 @@ func p18Deserialize(buf *bytes.Buffer, tc byte) any {
 			"operationCode": opCode,
 			"returnCode":    retCode,
 			"debugMessage":  debugMsg,
-			"parameters":    p18ReadParameterTable(buf),
+			"parameters":    p18ReadParameterTable(buf, state, depth+1),
 		}
 	case p18EventData:
 		code, _ := buf.ReadByte()
-		return map[string]any{"code": code, "parameters": p18ReadParameterTable(buf)}
+		return map[string]any{"code": code, "parameters": p18ReadParameterTable(buf, state, depth+1)}
 	case p18BoolFalse:
 		return false
 	case p18BoolTrue:
@@ -579,16 +605,19 @@ func p18Deserialize(buf *bytes.Buffer, tc byte) any {
 	case p18ByteZero:
 		return byte(0)
 	case p18ArrayMask:
-		return p18DeserializeNestedArray(buf)
+		return p18DeserializeNestedArray(buf, state, depth+1)
 	default:
 		if tc&p18ArrayMask == p18ArrayMask {
-			return p18DeserializeTypedArray(buf, tc&^p18ArrayMask)
+			return p18DeserializeTypedArray(buf, tc&^p18ArrayMask, state, depth+1)
 		}
 		return nil
 	}
 }
 
-func p18DeserializeTypedArray(buf *bytes.Buffer, elemType byte) any {
+func p18DeserializeTypedArray(buf *bytes.Buffer, elemType byte, state *p18DecodeState, depth int) any {
+	if !state.next(depth) {
+		return nil
+	}
 	size := int(p18ReadCount(buf))
 	if size < 0 || size > maxCollectionElements {
 		return nil
@@ -668,10 +697,10 @@ func p18DeserializeTypedArray(buf *bytes.Buffer, elemType byte) any {
 		}
 		res := make([]any, size)
 		for i := range res {
-			if buf.Len() == 0 {
+			if buf.Len() == 0 || state.elements >= maxP18Elements {
 				break
 			}
-			res[i] = p18DeserializeDictionary(buf)
+			res[i] = p18DeserializeDictionary(buf, state, depth+1)
 		}
 		return res
 	case p18CompressedInt:
@@ -696,9 +725,12 @@ func p18DeserializeTypedArray(buf *bytes.Buffer, elemType byte) any {
 		if !isZeroSizeP18Type(elemType) && size > buf.Len() {
 			return nil
 		}
+		if state.elements+size > maxP18Elements {
+			return nil
+		}
 		res := make([]any, size)
 		for i := range res {
-			res[i] = p18Deserialize(buf, elemType)
+			res[i] = p18Deserialize(buf, elemType, state, depth+1)
 		}
 		return res
 	}
@@ -714,7 +746,10 @@ func isZeroSizeP18Type(tc byte) bool {
 	}
 }
 
-func p18DeserializeNestedArray(buf *bytes.Buffer) any {
+func p18DeserializeNestedArray(buf *bytes.Buffer, state *p18DecodeState, depth int) any {
+	if !state.next(depth) {
+		return nil
+	}
 	size := int(p18ReadCount(buf))
 	tc, err := buf.ReadByte()
 	if err != nil || size < 0 || size > maxCollectionElements {
@@ -723,16 +758,25 @@ func p18DeserializeNestedArray(buf *bytes.Buffer) any {
 	if !isZeroSizeP18Type(tc) && size > buf.Len() {
 		return nil
 	}
+	if state.elements+size > maxP18Elements {
+		return nil
+	}
 	res := make([]any, size)
 	for i := range res {
-		res[i] = p18Deserialize(buf, tc)
+		res[i] = p18Deserialize(buf, tc, state, depth+1)
 	}
 	return res
 }
 
-func p18DeserializeObjectArray(buf *bytes.Buffer) any {
+func p18DeserializeObjectArray(buf *bytes.Buffer, state *p18DecodeState, depth int) any {
+	if !state.next(depth) {
+		return nil
+	}
 	size := int(p18ReadCount(buf))
 	if size < 0 || size > buf.Len() || size > maxCollectionElements {
+		return nil
+	}
+	if state.elements+size > maxP18Elements {
 		return nil
 	}
 	res := make([]any, size)
@@ -741,12 +785,15 @@ func p18DeserializeObjectArray(buf *bytes.Buffer) any {
 		if err != nil {
 			break
 		}
-		res[i] = p18Deserialize(buf, tc)
+		res[i] = p18Deserialize(buf, tc, state, depth+1)
 	}
 	return res
 }
 
-func p18DeserializeDictionary(buf *bytes.Buffer) map[any]any {
+func p18DeserializeDictionary(buf *bytes.Buffer, state *p18DecodeState, depth int) map[any]any {
+	if !state.next(depth) {
+		return nil
+	}
 	keyTC, err1 := buf.ReadByte()
 	valTC, err2 := buf.ReadByte()
 	if err1 != nil || err2 != nil {
@@ -758,6 +805,9 @@ func p18DeserializeDictionary(buf *bytes.Buffer) map[any]any {
 	}
 	out := make(map[any]any, min(count, 256))
 	for i := 0; i < count && buf.Len() > 0; i++ {
+		if state.elements >= maxP18Elements {
+			break
+		}
 		kt := keyTC
 		if kt == 0 {
 			kt, _ = buf.ReadByte()
@@ -766,8 +816,8 @@ func p18DeserializeDictionary(buf *bytes.Buffer) map[any]any {
 		if vt == 0 {
 			vt, _ = buf.ReadByte()
 		}
-		key := p18Deserialize(buf, kt)
-		val := p18Deserialize(buf, vt)
+		key := p18Deserialize(buf, kt, state, depth+1)
+		val := p18Deserialize(buf, vt, state, depth+1)
 		if key == nil || reflect.TypeOf(key).Comparable() {
 			out[key] = val
 		} else {

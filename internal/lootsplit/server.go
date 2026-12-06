@@ -4,7 +4,10 @@ import (
 	_ "embed"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 )
 
@@ -52,7 +55,7 @@ func (s *LocalServer) SetCaptureStatus(st CaptureStatus) {
 	s.captureStatus = st
 }
 
-// Handler returns the HTTP ServeMux for all local endpoints.
+// Handler returns the HTTP ServeMux wrapped with local Host/Origin/CSRF protections.
 func (s *LocalServer) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", s.handleIndex)
@@ -64,7 +67,46 @@ func (s *LocalServer) Handler() http.Handler {
 	mux.HandleFunc("/api/select-containers", s.handleSelectContainers)
 	mux.HandleFunc("/api/item-price", s.handleItemPrice)
 	mux.HandleFunc("/api/opcodes", s.handleOpcodes)
-	return mux
+	return withLocalSecurity(mux)
+}
+
+func isLoopbackHostHeader(rawHost string) bool {
+	h := strings.TrimSpace(rawHost)
+	if h == "" {
+		return false
+	}
+	if host, _, err := net.SplitHostPort(h); err == nil {
+		h = host
+	} else {
+		h = strings.Trim(h, "[]")
+	}
+	return strings.EqualFold(h, "localhost") || h == "127.0.0.1" || h == "::1"
+}
+
+func withLocalSecurity(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isLoopbackHostHeader(r.Host) {
+			http.Error(w, "forbidden host", http.StatusForbidden)
+			return
+		}
+		if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+			u, err := url.Parse(origin)
+			if err != nil || !isLoopbackHostHeader(u.Host) {
+				http.Error(w, "forbidden origin", http.StatusForbidden)
+				return
+			}
+		}
+		if r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch || r.Method == http.MethodDelete {
+			ct := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
+			if !strings.HasPrefix(ct, "application/json") {
+				http.Error(w, "Content-Type application/json required", http.StatusUnsupportedMediaType)
+				return
+			}
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *LocalServer) handleIndex(w http.ResponseWriter, r *http.Request) {

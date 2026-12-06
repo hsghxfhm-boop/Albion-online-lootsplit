@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -398,23 +399,60 @@ func TestLocalHTTPServerAPI(t *testing.T) {
 	srv := NewLocalServer(tr, CaptureStatus{NpcapAvailable: true, ActiveCapture: true}, opPath)
 	h := srv.Handler()
 
+	newLocalReq := func(method, target string, body io.Reader) *http.Request {
+		req := httptest.NewRequest(method, target, body)
+		req.Host = "127.0.0.1:17777"
+		if method == http.MethodPost {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		return req
+	}
+
 	// GET /
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	h.ServeHTTP(w, newLocalReq(http.MethodGet, "/", nil))
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "AEGIS Lootsplit") {
 		t.Fatalf("GET / failed: code=%d", w.Code)
 	}
 
+	// Reject DNS rebinding / non-loopback Host
+	w = httptest.NewRecorder()
+	badHostReq := httptest.NewRequest(http.MethodGet, "/api/state", nil)
+	badHostReq.Host = "evil.example:17777"
+	h.ServeHTTP(w, badHostReq)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for non-loopback host, got %d", w.Code)
+	}
+
+	// Reject cross-origin POST without application/json
+	w = httptest.NewRecorder()
+	badCTReq := httptest.NewRequest(http.MethodPost, "/api/clear", nil)
+	badCTReq.Host = "127.0.0.1:17777"
+	badCTReq.Header.Set("Content-Type", "text/plain")
+	h.ServeHTTP(w, badCTReq)
+	if w.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("expected 415 for text/plain POST, got %d", w.Code)
+	}
+
+	// Reject non-loopback Origin
+	w = httptest.NewRecorder()
+	badOrigReq := newLocalReq(http.MethodPost, "/api/clear", nil)
+	badOrigReq.Header.Set("Origin", "https://attacker.example")
+	h.ServeHTTP(w, badOrigReq)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for external Origin, got %d", w.Code)
+	}
+
 	// POST /api/demo
 	w = httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/demo", nil))
+	h.ServeHTTP(w, newLocalReq(http.MethodPost, "/api/demo", nil))
 	if w.Code != http.StatusOK {
 		t.Fatalf("POST /api/demo failed: %d", w.Code)
 	}
 
 	// GET /api/state
 	w = httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/state", nil))
+	h.ServeHTTP(w, newLocalReq(http.MethodGet, "/api/state", nil))
 	var st AppStatePayload
 	if err := json.Unmarshal(w.Body.Bytes(), &st); err != nil || len(st.Items) != 22 {
 		t.Fatalf("GET /api/state failed: err=%v items=%d", err, len(st.Items))
@@ -423,7 +461,7 @@ func TestLocalHTTPServerAPI(t *testing.T) {
 	// POST /api/split
 	splitReq := `{"player_count":5,"separate_outliers":true,"split_stacks":true}`
 	w = httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/split", strings.NewReader(splitReq)))
+	h.ServeHTTP(w, newLocalReq(http.MethodPost, "/api/split", strings.NewReader(splitReq)))
 	var sp SplitResult
 	if err := json.Unmarshal(w.Body.Bytes(), &sp); err != nil || len(sp.Buckets) != 5 {
 		t.Fatalf("POST /api/split failed: err=%v buckets=%d", err, len(sp.Buckets))
@@ -431,23 +469,41 @@ func TestLocalHTTPServerAPI(t *testing.T) {
 
 	// POST /api/item-price
 	w = httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/item-price", strings.NewReader(`{"object_id":900001,"unit_est_silver":3000000}`)))
+	h.ServeHTTP(w, newLocalReq(http.MethodPost, "/api/item-price", strings.NewReader(`{"object_id":900001,"unit_est_silver":3000000}`)))
 	if w.Code != http.StatusOK {
 		t.Fatalf("POST /api/item-price failed: %d", w.Code)
 	}
 
 	// POST /api/opcodes
 	w = httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/opcodes", strings.NewReader(`{"attach_item_container":105}`)))
+	h.ServeHTTP(w, newLocalReq(http.MethodPost, "/api/opcodes", strings.NewReader(`{"attach_item_container":105}`)))
 	if w.Code != http.StatusOK || tr.Opcodes().AttachItemContainer != 105 {
 		t.Fatalf("POST /api/opcodes failed: code=%d attach=%d", w.Code, tr.Opcodes().AttachItemContainer)
 	}
 
 	// POST /api/clear
 	w = httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/clear", nil))
+	h.ServeHTTP(w, newLocalReq(http.MethodPost, "/api/clear", nil))
 	if w.Code != http.StatusOK || len(tr.Snapshot().Items) != 0 {
 		t.Fatalf("POST /api/clear failed: code=%d", w.Code)
+	}
+}
+
+func TestPhotonP18DepthAndElementCap(t *testing.T) {
+	// Deeply nested object array beyond maxP18Depth must not panic or stack overflow
+	var buf []byte
+	for i := 0; i < 40; i++ {
+		buf = append(buf, p18ObjectArray, 1)
+	}
+	buf = append(buf, p18BoolTrue)
+	res := p18Deserialize(bytes.NewBuffer(buf[1:]), buf[0], &p18DecodeState{}, 0)
+	_ = res
+
+	// Zero-size-type nested array amplification cap
+	amp := []byte{0xD0, 0xD4, 0x03, p18BoolTrue}
+	out := p18DeserializeNestedArray(bytes.NewBuffer(amp), &p18DecodeState{}, 0)
+	if out != nil {
+		t.Fatalf("expected nil for amplified zero-size nested array exceeding element cap")
 	}
 }
 

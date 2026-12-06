@@ -26,7 +26,7 @@ const (
 	npcapDownloadURL = "https://npcap.com/#download"
 )
 
-var clientVersionLabel = "2.5.3"
+var clientVersionLabel = "2.5.4"
 
 type updateTargetStore struct {
 	mu          sync.RWMutex
@@ -67,6 +67,9 @@ func main() {
 	log.SetFlags(0)
 	log.SetOutput(ui.LogWriter())
 
+	siteURL := resolveAPIURL(*apiURLFlag)
+	siteHost := urlHostname(siteURL)
+
 	releaseLock, alreadyRunning, lockErr := lootsplit.AcquireSingleInstance()
 	if lockErr != nil {
 		ui.LogEvent("warn", ui.tr(
@@ -85,7 +88,9 @@ func main() {
 			targetURL = info.LocalURL
 		}
 		if targetURL != "" && !*noBrowser {
-			openBrowser(targetURL)
+			if cleanTarget, ok := sanitizeBrowserURLForHosts(targetURL, siteHost, "127.0.0.1", "localhost"); ok {
+				openBrowser(cleanTarget)
+			}
 		}
 		return
 	} else if releaseLock != nil {
@@ -155,7 +160,6 @@ func main() {
 		}
 	}
 
-	siteURL := resolveAPIURL(*apiURLFlag)
 	updateStore := &updateTargetStore{downloadURL: siteURL + "/lootsplit"}
 	var offlineReason string
 
@@ -165,8 +169,8 @@ func main() {
 			if err != nil {
 				return
 			}
-			if info.DownloadPageURL != "" {
-				updateStore.Set(info.DownloadPageURL)
+			if cleanDL, ok := sanitizeBrowserURLForHosts(info.DownloadPageURL, siteHost, "github.com", "www.github.com"); ok {
+				updateStore.Set(cleanDL)
 			}
 			if info.UpdateAvailable {
 				ui.PrintUpdateNotice(info)
@@ -186,6 +190,16 @@ func main() {
 		cloudClient, err := lootsplit.CreateCloudSession(ctx, siteURL, clientMeta)
 		if err == nil {
 			sess := cloudClient.Session()
+			if cleanAdmin, ok := sanitizeBrowserURLForHosts(sess.AdminURL, siteHost); ok {
+				sess.AdminURL = cleanAdmin
+			} else {
+				sess.AdminURL = ""
+			}
+			if cleanViewer, ok := sanitizeBrowserURLForHosts(sess.ViewerURL, siteHost); ok {
+				sess.ViewerURL = cleanViewer
+			} else {
+				sess.ViewerURL = ""
+			}
 			_ = lootsplit.WriteActiveSessionInfo(lootsplit.ActiveSessionInfo{
 				PID:       os.Getpid(),
 				Mode:      "online",
@@ -195,7 +209,7 @@ func main() {
 			})
 
 			ui.PrintOnlineSession(sess, catalog.Count(), capStatus)
-			if !*noBrowser {
+			if !*noBrowser && sess.AdminURL != "" {
 				openBrowser(sess.AdminURL)
 			}
 
@@ -411,20 +425,48 @@ func ensureNpcapInteractive(ui *ConsoleUI, noBrowser bool) (bool, error) {
 	}
 }
 
+func urlHostname(rawURL string) string {
+	parsed, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(parsed.Hostname())
+}
+
 func sanitizeBrowserURL(rawURL string) (string, bool) {
+	return sanitizeBrowserURLForHosts(rawURL)
+}
+
+func sanitizeBrowserURLForHosts(rawURL string, allowedHosts ...string) (string, bool) {
 	trimmed := strings.TrimSpace(rawURL)
-	if trimmed == "" || strings.ContainsAny(trimmed, "\"\r\n") {
+	if trimmed == "" || strings.IndexFunc(trimmed, func(r rune) bool {
+		return r < 0x20 || r == 0x7f || r == ' ' || r == '\t'
+	}) >= 0 || strings.ContainsAny(trimmed, "\"<>`\\") {
 		return "", false
 	}
 	parsed, err := url.Parse(trimmed)
-	if err != nil || parsed.Host == "" {
+	if err != nil || parsed.Host == "" || parsed.User != nil {
 		return "", false
 	}
 	scheme := strings.ToLower(parsed.Scheme)
 	if scheme != "http" && scheme != "https" {
 		return "", false
 	}
-	return trimmed, true
+	if len(allowedHosts) > 0 {
+		host := strings.ToLower(parsed.Hostname())
+		matched := false
+		for _, allowed := range allowedHosts {
+			a := strings.ToLower(strings.TrimSpace(allowed))
+			if a != "" && host == a {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return "", false
+		}
+	}
+	return parsed.String(), true
 }
 
 func openBrowser(rawURL string) {

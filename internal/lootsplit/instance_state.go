@@ -21,6 +21,9 @@ func activeSessionFilePath() string {
 	if custom := os.Getenv("AEGIS_ACTIVE_SESSION_FILE"); custom != "" {
 		return custom
 	}
+	if cacheDir, err := os.UserCacheDir(); err == nil && cacheDir != "" {
+		return filepath.Join(cacheDir, "aegis-lootsplit", "active.json")
+	}
 	return filepath.Join(os.TempDir(), "aegis-lootsplit-active.json")
 }
 
@@ -29,7 +32,7 @@ func ActiveSessionInfoPath() string {
 	return activeSessionFilePath()
 }
 
-// WriteActiveSessionInfo persists active session details to the OS temp directory.
+// WriteActiveSessionInfo persists active session details to a user-scoped cache directory.
 func WriteActiveSessionInfo(info ActiveSessionInfo) error {
 	return writeActiveSessionInfoTo(activeSessionFilePath(), info)
 }
@@ -38,6 +41,11 @@ func writeActiveSessionInfoTo(path string, info ActiveSessionInfo) error {
 	raw, err := json.MarshalIndent(info, "", "  ")
 	if err != nil {
 		return err
+	}
+	if dir := filepath.Dir(path); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return err
+		}
 	}
 	return os.WriteFile(path, raw, 0o600)
 }

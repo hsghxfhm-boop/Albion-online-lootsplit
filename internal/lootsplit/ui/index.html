@@ -781,19 +781,30 @@
           const isSel = selectedIDs.includes(c.id);
           const pill = document.createElement("div");
           pill.className = "chest-pill" + (isSel ? " active" : "");
-          pill.onclick = () => selectContainer(c.id);
+          pill.addEventListener("click", () => selectContainer(c.id));
 
-          let mergeBox = "";
           if (containers.length > 1) {
-            mergeBox = `<input type="checkbox" ${isSel ? "checked" : ""} title="Birleştirmeye ekle/çıkar" onclick="event.stopPropagation(); toggleMergeContainer('${escapeHtml(c.id)}', this.checked)">`;
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.checked = isSel;
+            cb.title = "Birleştirmeye ekle/çıkar";
+            cb.addEventListener("click", (ev) => ev.stopPropagation());
+            cb.addEventListener("change", () => toggleMergeContainer(c.id, cb.checked));
+            pill.appendChild(cb);
           }
 
-          pill.innerHTML = `
-            ${mergeBox}
-            <span class="chest-pill-dot ${c.is_open ? "open" : ""}"></span>
-            <span style="font-size:12.5px;font-weight:600;">${escapeHtml(c.label)}</span>
-            <span class="chest-pill-meta">${c.item_count} item · ${fmtSilver(c.total_value)}</span>
-          `;
+          const dot = document.createElement("span");
+          dot.className = "chest-pill-dot" + (c.is_open ? " open" : "");
+
+          const lbl = document.createElement("span");
+          lbl.style.cssText = "font-size:12.5px;font-weight:600;";
+          lbl.textContent = String(c.label || c.id || "");
+
+          const meta = document.createElement("span");
+          meta.className = "chest-pill-meta";
+          meta.textContent = `${Number(c.item_count || 0)} item · ${fmtSilver(c.total_value)}`;
+
+          pill.append(dot, lbl, meta);
           listEl.appendChild(pill);
         });
       }
@@ -870,24 +881,56 @@
         .map(it => ({ it, assign: objAssigns[it.object_id] }))
         .filter(e => e.assign && e.assign.status === "split" && Array.isArray(e.assign.shares) && e.assign.shares.length > 0);
       splitBox.classList.toggle("hidden", splitEntries.length === 0);
-      splitList.innerHTML = splitEntries.map(({ it, assign }) => {
-        const sharePills = assign.shares.map(sh =>
-          `<button type="button" onclick="togglePlayerFilter(${sh.player_index}, '${escapeHtml(sh.player_name)}')" class="item-chip" style="cursor:pointer;border-color:${sh.color};color:var(--text);">
-            <span style="width:7px;height:7px;border-radius:50%;background:${sh.color};display:inline-block;"></span>
-            <span>${escapeHtml(sh.player_name)}:</span>
-            <strong style="font-weight:600;color:var(--gold);">x${sh.quantity}</strong>
-          </button>`
-        ).join("");
-        return `
-          <div style="background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:8px 10px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;">
-              <span><span style="color:var(--muted);">[${fmtRowCol(it.slot_index)}]</span> <strong style="font-weight:600;color:var(--text);">${escapeHtml(it.name)}</strong></span>
-              <span style="color:var(--gold);font-weight:600;">Toplam x${assign.total_quantity || it.quantity}</span>
-            </div>
-            <div style="display:flex;flex-wrap:wrap;gap:5px;">${sharePills}</div>
-          </div>
-        `;
-      }).join("");
+      splitList.innerHTML = "";
+      splitEntries.forEach(({ it, assign }) => {
+        const card = document.createElement("div");
+        card.style.cssText = "background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:8px 10px;";
+
+        const hdr = document.createElement("div");
+        hdr.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;";
+        const left = document.createElement("span");
+        const rcSpan = document.createElement("span");
+        rcSpan.style.color = "var(--muted)";
+        rcSpan.textContent = `[${fmtRowCol(it.slot_index)}] `;
+        const nm = document.createElement("strong");
+        nm.style.cssText = "font-weight:600;color:var(--text);";
+        nm.textContent = String(it.name || "");
+        left.append(rcSpan, nm);
+
+        const tot = document.createElement("span");
+        tot.style.cssText = "color:var(--gold);font-weight:600;";
+        tot.textContent = `Toplam x${Number(assign.total_quantity || it.quantity || 0)}`;
+        hdr.append(left, tot);
+
+        const wrap = document.createElement("div");
+        wrap.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;";
+        assign.shares.forEach(sh => {
+          const safeCol = /^#[0-9a-fA-F]{6}$/.test(String(sh.color || "")) ? sh.color : "#38BDF8";
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "item-chip";
+          btn.style.cssText = "cursor:pointer;color:var(--text);";
+          btn.style.borderColor = safeCol;
+          btn.addEventListener("click", () => togglePlayerFilter(sh.player_index, String(sh.player_name || "")));
+
+          const dot = document.createElement("span");
+          dot.style.cssText = "width:7px;height:7px;border-radius:50%;display:inline-block;";
+          dot.style.background = safeCol;
+
+          const pName = document.createElement("span");
+          pName.textContent = `${String(sh.player_name || "")}:`;
+
+          const qty = document.createElement("strong");
+          qty.style.cssText = "font-weight:600;color:var(--gold);";
+          qty.textContent = `x${Number(sh.quantity || 0)}`;
+
+          btn.append(dot, pName, qty);
+          wrap.appendChild(btn);
+        });
+
+        card.append(hdr, wrap);
+        splitList.appendChild(card);
+      });
 
       if (items.length === 0) {
         emptyHint.classList.remove("hidden");
@@ -1102,14 +1145,14 @@
     }
 
     async function loadDemoChest() {
-      await fetch("/api/demo", { method: "POST" });
+      await fetch("/api/demo", { method: "POST", headers: { "Content-Type": "application/json" } });
       lastRenderSignature = "";
       await fetchState();
       showToast("22 itemlik Demo Sandık yüklendi!");
     }
 
     async function clearChests() {
-      await fetch("/api/clear", { method: "POST" });
+      await fetch("/api/clear", { method: "POST", headers: { "Content-Type": "application/json" } });
       lockedItems = {};
       excludedItems.clear();
       filterPlayerIdx = null;

@@ -9,7 +9,7 @@
       "0409": {
         "identity": {
           "name": "AEGIS.Lootsplit",
-          "version": "2.5.0.0"
+          "version": "2.5.4.0"
         },
         "description": "AEGIS Lootsplit — Albion Online Passive Protocol18 Chest Reader",
         "minimum-os": "win10",
@@ -25,19 +25,19 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "2.5.0.0",
-          "product_version": "2.5.0.0"
+          "file_version": "2.5.4.0",
+          "product_version": "2.5.4.0"
         },
         "info": {
           "0409": {
             "CompanyName": "AEGIS (albion-online-bot.com.tr)",
             "FileDescription": "AEGIS Lootsplit — Albion Online Passive Protocol18 Chest Reader",
-            "FileVersion": "2.5.0.0",
+            "FileVersion": "2.5.4.0",
             "InternalName": "aegis-lootsplit",
             "LegalCopyright": "Copyright (c) 2026 AEGIS — MIT License",
             "OriginalFilename": "aegis-lootsplit.exe",
             "ProductName": "AEGIS Lootsplit",
-            "ProductVersion": "2.5.0.0"
+            "ProductVersion": "2.5.4.0"
           }
         }
       }
