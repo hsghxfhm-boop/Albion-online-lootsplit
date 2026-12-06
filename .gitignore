@@ -1,0 +1,7 @@
+*.exe
+*.syso
+dist/
+opcodes.json
+SHA256SUMS.txt
+.DS_Store
+Thumbs.db

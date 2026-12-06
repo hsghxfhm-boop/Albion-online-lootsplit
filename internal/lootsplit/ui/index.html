@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AEGIS Lootsplit · Yerel Mod</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0e131d;
+      --bg-top: #151c2b;
+      --panel: #141b29;
+      --panel-soft: #192233;
+      --input-bg: #101622;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(214, 177, 104, 0.36);
+      --gold: #d6b168;
+      --gold-soft: rgba(214, 177, 104, 0.13);
+      --text: #d7deea;
+      --text-sub: #99a6bc;
+      --muted: #76849c;
+      --green: #6ec29e;
+      --red: #dc8b92;
+      --sky: #7eb5dc;
+      --purple: #b59ee0;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: 'Nunito', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, var(--bg-top) 0%, var(--bg) 58%);
+      color: var(--text);
+      font-size: 13.5px;
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      font-variant-numeric: tabular-nums;
+    }
+
+    a { color: var(--gold); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 22px;
+      background: rgba(14, 19, 29, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #e2c482, #b3893d);
+      color: #141008;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+    .brand-title { font-weight: 600; font-size: 15px; color: var(--text); }
+    .brand-sub { font-size: 11.5px; color: var(--muted); }
+
+    .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .tabs { display: inline-flex; gap: 4px; background: var(--input-bg); padding: 3px; border-radius: 10px; border: 1px solid var(--border); }
+    .tab-btn {
+      padding: 5px 11px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-sub);
+      font-family: inherit;
+      font-weight: 500;
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--gold-soft);
+      border-color: var(--border-strong);
+      color: var(--gold);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-weight: 500;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text-sub);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px rgba(110, 194, 158, 0.55); }
+    .dot.err { background: var(--gold); }
+
+    .container { max-width: 1440px; margin: 0 auto; padding: 18px 20px 40px; }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 26px rgba(5, 8, 15, 0.34);
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card-title { font-size: 14.5px; font-weight: 600; color: var(--text); }
+    .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .btn {
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--panel-soft);
+      color: var(--text);
+      font-family: inherit;
+      font-weight: 500;
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, filter 0.15s ease;
+    }
+    .btn:hover { border-color: var(--border-strong); filter: brightness(1.06); }
+    .btn-gold {
+      background: linear-gradient(135deg, #e5c683 0%, #c69a4b 100%);
+      color: #161108;
+      border-color: rgba(255, 255, 255, 0.16);
+      font-weight: 600;
+    }
+    .btn-sky { background: rgba(126, 181, 220, 0.12); color: var(--sky); border-color: rgba(126, 181, 220, 0.32); }
+    .btn-danger { background: rgba(220, 139, 146, 0.11); color: var(--red); border-color: rgba(220, 139, 146, 0.3); }
+
+    select, input[type="number"], input[type="text"] {
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 9px;
+      padding: 7px 10px;
+    }
+    select:focus, input:focus { outline: none; border-color: var(--border-strong); }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .field label { display: block; font-size: 11.5px; color: var(--text-sub); font-weight: 500; margin-bottom: 4px; }
+    .field input { width: 100%; }
+
+    .toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; font-size: 12.5px; color: var(--text-sub); }
+    .toggles label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+    .players-editor {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .player-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--input-bg);
+      padding: 6px 8px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+    .swatch { width: 9px; height: 22px; border-radius: 4px; flex-shrink: 0; }
+    .player-row input { flex: 1; min-width: 0; padding: 5px 7px; font-size: 12px; }
+    .player-row select { width: 68px; padding: 5px; font-size: 12px; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1080px) { .layout { grid-template-columns: 1fr; } }
+
+    /* Scanned Chests Strip (Directly Above Items Grid) */
+    .scanned-bar {
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    .scanned-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .scanned-title { font-size: 12px; font-weight: 600; color: var(--text-sub); }
+    .scanned-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: stretch;
+    }
+    .chest-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text-sub);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .chest-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .chest-pill.active {
+      background: var(--gold-soft);
+      border-color: var(--border-strong);
+      color: var(--text);
+    }
+    .chest-pill-meta { font-size: 11.5px; color: var(--muted); }
+    .chest-pill.active .chest-pill-meta { color: var(--gold); }
+    .chest-pill-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+    .chest-pill-dot.open { background: var(--green); }
+    .scanned-empty { font-size: 12px; color: var(--muted); padding: 4px 2px; }
+
+    /* 5-Column Albion Chest Grid */
+    .chest-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .slot {
+      position: relative;
+      background: var(--input-bg);
+      border: 1.5px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      min-height: 88px;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+    .slot:hover { transform: translateY(-1px); }
+    .slot.empty { cursor: default; opacity: 0.35; border-style: dashed; }
+    .slot.dimmed { opacity: 0.22; }
+    .slot-num { position: absolute; top: 3px; left: 5px; font-size: 10px; color: var(--muted); }
+    .slot-qty {
+      position: absolute;
+      top: 3px;
+      right: 5px;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text);
+      background: rgba(10, 14, 23, 0.78);
+      padding: 1px 5px;
+      border-radius: 5px;
+    }
+    .slot-img-wrap { width: 44px; height: 44px; margin-top: 8px; display: flex; align-items: center; justify-content: center; }
+    .slot img { max-width: 44px; max-height: 44px; object-fit: contain; }
+    .slot-fallback {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: var(--panel-soft);
+      font-size: 10.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: var(--gold);
+    }
+    .slot-price { font-size: 10.5px; font-weight: 600; color: var(--text); margin-top: 2px; }
+    .slot-owner {
+      width: 100%;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 600;
+      border-radius: 5px;
+      padding: 1px 4px;
+      color: #10141d;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .summary-kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .kpi {
+      background: var(--panel-soft);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 11px;
+    }
+    .kpi-lbl { font-size: 11px; color: var(--muted); font-weight: 500; }
+    .kpi-val { font-size: 16px; font-weight: 600; margin-top: 2px; }
+
+    .buckets-list { display: flex; flex-direction: column; gap: 9px; }
+    .bucket-card {
+      background: var(--panel-soft);
+      border: 1px solid var(--border);
+      border-left-width: 4px;
+      border-radius: 11px;
+      padding: 10px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .bucket-card.active-filter { outline: 1.5px solid var(--gold); }
+    .bucket-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .bucket-items { display: flex; flex-wrap: wrap; gap: 5px; }
+    .item-chip {
+      font-size: 11.5px;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 3px 8px;
+      display: inline-flex;
+      gap: 5px;
+      align-items: center;
+      color: var(--text-sub);
+    }
+
+    .diag-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .diag-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .diag-table th, .diag-table td {
+      padding: 8px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    .diag-table th { color: var(--muted); font-size: 11.5px; font-weight: 500; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 15, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 410px;
+      background: var(--panel);
+      border: 1px solid var(--border-strong);
+      border-radius: 15px;
+      padding: 18px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: var(--panel-soft);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+      display: none;
+      z-index: 60;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">AE</div>
+      <div>
+        <div class="brand-title">AEGIS Lootsplit <span style="color:var(--sky);font-size:11.5px;font-weight:500;">· Yerel Mod</span></div>
+        <div class="brand-sub">Protocol18 Pasif Sandık Okuyucu &amp; Eşit Dağıtım</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <span class="badge" id="npcapBadge"><span class="dot" id="npcapDot"></span><span id="npcapText">Kontrol ediliyor...</span></span>
+      <span class="badge hidden" id="offlineBadge" style="border-color:var(--border-strong);color:var(--gold);">Yerel Mod</span>
+      <div class="tabs">
+        <button class="tab-btn active" id="tabBtnSplit" onclick="switchTab('split')">Sandık &amp; Bölüşüm</button>
+        <button class="tab-btn" id="tabBtnDiag" onclick="switchTab('diag')">Tanı &amp; Opcode</button>
+      </div>
+      <a class="btn" href="https://albion-online-bot.com.tr" target="_blank" rel="noopener">albion-online-bot.com.tr</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="viewSplit">
+      <!-- Compact Split Settings -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Bölüşüm Ayarları</div>
+            <div class="card-sub">Oyuncu sayısı, kesintiler ve paylaşım çıktısı</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-gold" onclick="recomputeSplit()">Hesapla</button>
+            <button class="btn btn-sky" onclick="copyDiscordSummary()">Discord Özeti</button>
+            <button class="btn" onclick="downloadReceiptPng()">PNG Makbuz</button>
+          </div>
+        </div>
+
+        <div class="controls-grid">
+          <div class="field">
+            <label for="playerCountInput">Oyuncu Sayısı (2–40)</label>
+            <input type="number" id="playerCountInput" min="2" max="40" value="5" onchange="onPlayerCountChange()">
+          </div>
+          <div class="field">
+            <label for="repairInput">Tamir Maliyeti (Silver)</label>
+            <input type="number" id="repairInput" min="0" step="1000" value="0" onchange="recomputeSplit()">
+          </div>
+          <div class="field">
+            <label for="taxInput">Guild Tax (%)</label>
+            <input type="number" id="taxInput" min="0" max="90" step="1" value="0" onchange="recomputeSplit()">
+          </div>
+        </div>
+
+        <div class="toggles">
+          <label><input type="checkbox" id="outlierToggle" checked onchange="recomputeSplit()"> Büyük itemleri ayır (&gt;1.35x pay → Sat &amp; Böl)</label>
+          <label><input type="checkbox" id="stackToggle" checked onchange="recomputeSplit()"> Büyük yığınları böl (Rune/Soul/Potion)</label>
+          <button class="btn" type="button" onclick="togglePlayerEditor()">İsimler &amp; Oranlar</button>
+        </div>
+        <div id="playerEditorWrap" class="hidden">
+          <div class="players-editor" id="playersEditor"></div>
+        </div>
+      </div>
+
+      <div class="layout">
+        <!-- Left: Scanned Chests Strip (Above Items) + Colored Chest Grid -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">Sandık İçeriği</div>
+              <div class="card-sub">5 sütunlu Albion düzeni · Konum: Satır-Sütun (ör. 2-3 = 2. Satır, 3. Sütun)</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <div id="filterBadgeWrap" class="hidden">
+                <button class="btn" onclick="clearPlayerFilter()">✖ Filtreyi Kaldır (<span id="filterPlayerName"></span>)</button>
+              </div>
+              <button class="btn btn-sky" onclick="loadDemoChest()">Demo Yükle</button>
+              <button class="btn btn-danger" onclick="clearChests()">Temizle</button>
+            </div>
+          </div>
+
+          <!-- Scanned Chests Strip Directly Above Items -->
+          <div class="scanned-bar" id="scannedChestsWrap">
+            <div class="scanned-head">
+              <span class="scanned-title">Önceden Taranan Sandıklar <span id="scannedCount" style="color:var(--gold);"></span></span>
+              <button class="btn hidden" id="mergeAllBtn" onclick="mergeAllContainers()">Tümünü Birleştir</button>
+            </div>
+            <div class="scanned-list" id="scannedChestsList">
+              <div class="scanned-empty">Henüz taranmış sandık yok. Oyunda bir sandık açın veya Demo Yükle'ye basın.</div>
+            </div>
+          </div>
+
+          <div id="emptyChestHint" class="scanned-empty" style="text-align:center;padding:34px 12px;">
+            Albion Online'da bir sandık açtığınızda itemler burada renkli ızgarada otomatik listelenir.
+          </div>
+          <div class="chest-grid" id="chestGrid"></div>
+        </div>
+
+        <!-- Right: Summary & Player Buckets -->
+        <div class="card">
+          <div class="summary-kpis">
+            <div class="kpi"><div class="kpi-lbl">Toplam Sandık</div><div class="kpi-val" style="color:var(--gold);" id="kpiGross">0</div></div>
+            <div class="kpi"><div class="kpi-lbl">Dağıtılan Havuz</div><div class="kpi-val" style="color:var(--green);" id="kpiPool">0</div></div>
+            <div class="kpi"><div class="kpi-lbl">Sat &amp; Böl</div><div class="kpi-val" style="color:var(--purple);" id="kpiOutlier">0</div></div>
+            <div class="kpi"><div class="kpi-lbl">Maks Fark</div><div class="kpi-val" style="color:var(--sky);" id="kpiImbalance">0</div></div>
+          </div>
+
+          <div id="outliersBox" class="hidden" style="background:rgba(181,158,224,0.08);border:1px solid rgba(181,158,224,0.28);border-radius:11px;padding:10px 12px;margin-bottom:12px;">
+            <div style="font-size:12px;font-weight:600;color:var(--purple);margin-bottom:6px;">Satılıp Gümüş Bölünecek Büyük İtemler</div>
+            <div id="outliersList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+          </div>
+
+          <div id="splitStacksBox" class="hidden" style="background:rgba(214,177,104,0.08);border:1px solid rgba(214,177,104,0.28);border-radius:11px;padding:10px 12px;margin-bottom:12px;">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <span style="font-size:12px;font-weight:600;color:var(--gold);">Yığın Bölme Rehberi</span>
+              <span style="font-size:11px;color:var(--muted);">Oyunda Shift + Sol Tık ile adetleri ayırın</span>
+            </div>
+            <div id="splitStacksList" style="display:flex;flex-direction:column;gap:8px;margin-top:6px;"></div>
+          </div>
+
+          <div class="buckets-list" id="bucketsList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Diagnostics & Opcode Calibration Tab -->
+    <section id="viewDiag" class="hidden">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Ağ &amp; Photon18 Telemetrisi</div>
+            <div class="card-sub">Sorun giderme için canlı yakalama sayaçları</div>
+          </div>
+        </div>
+        <div class="diag-stats">
+          <span class="badge">NIC: <strong id="nicCount">0</strong></span>
+          <span class="badge">UDP: <strong id="udpCount">0</strong></span>
+          <span class="badge">Photon18: <strong id="photonCount">0</strong></span>
+          <span class="badge">Sandık Olayı: <strong id="chestEventCount">0</strong></span>
+          <span class="badge">Şifreli: <strong id="encCount">0</strong></span>
+        </div>
+      </div>
+
+      <div class="layout">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Son Photon Protocol18 Olayları</div>
+          </div>
+          <div style="overflow:auto;max-height:460px;">
+            <table class="diag-table">
+              <thead>
+                <tr><th>Saat</th><th>Tip</th><th>Kod</th><th>Olay</th><th>Özet</th></tr>
+              </thead>
+              <tbody id="diagRows"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">Opcode Kalibrasyonu</div>
+          </div>
+          <form onsubmit="saveOpcodes(event)" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div class="field"><label>AttachContainer</label><input type="number" id="opAttach"></div>
+            <div class="field"><label>DetachContainer</label><input type="number" id="opDetach"></div>
+            <div class="field"><label>NewEquipmentItem</label><input type="number" id="opNewEquip"></div>
+            <div class="field"><label>NewSimpleItem</label><input type="number" id="opNewSimple"></div>
+            <div class="field"><label>NewFurnitureItem</label><input type="number" id="opNewFurn"></div>
+            <div class="field"><label>NewJournalItem</label><input type="number" id="opNewJour"></div>
+            <div class="field"><label>InventoryPutItem</label><input type="number" id="opPut"></div>
+            <div class="field"><label>InventoryDeleteItem</label><input type="number" id="opDel"></div>
+            <div class="field" style="grid-column:span 2;"><label>EstimatedMarketValueUpdate</label><input type="number" id="opEstUpd"></div>
+            <button type="submit" class="btn btn-gold" style="grid-column:span 2;margin-top:4px;">Opcode Ayarlarını Kaydet</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Item Override / Lock Modal -->
+  <div class="modal-backdrop" id="itemModalBackdrop">
+    <div class="modal">
+      <div style="font-size:15px;font-weight:600;margin-bottom:4px;" id="modalItemTitle">Item</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px;" id="modalItemMeta"></div>
+      <div id="modalSplitBox" class="hidden" style="background:var(--input-bg);border:1px solid var(--border-strong);border-radius:9px;padding:8px 10px;margin-bottom:10px;font-size:12px;">
+        <div style="font-weight:600;color:var(--gold);margin-bottom:4px;">Yığın Bölünmesi</div>
+        <div id="modalSplitList" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label for="modalItemPrice">Birim Fiyat Düzenle (Silver)</label>
+        <input type="number" id="modalItemPrice" min="0" step="1000" style="width:100%;">
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label for="modalItemLock">Oyuncuya Kilitle</label>
+        <select id="modalItemLock" style="width:100%;"></select>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:14px;cursor:pointer;color:var(--text-sub);">
+        <input type="checkbox" id="modalItemExclude"> Bu itemi bölüşümden hariç tut
+      </label>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button class="btn" onclick="closeItemModal()">Vazgeç</button>
+        <button class="btn btn-gold" onclick="saveItemModal()">Uygula</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastEl"></div>
+
+  <script>
+    const PALETTE = ["#7eb5dc","#6ec29e","#d6b168","#dc8b92","#b59ee0","#df9e6e","#6dc0b6","#d98282","#9bc46a","#83add9","#cea3d8","#d3be6f"];
+
+    let appState = null;
+    let lastSplit = null;
+    let filterPlayerIdx = null;
+    let modalObjectId = null;
+    let lockedItems = {};
+    let excludedItems = new Set();
+    let playerConfigs = [];
+    let lastRenderSignature = "";
+    let opcodesPopulated = false;
+
+    function fmtSilver(v) {
+      v = Number(v || 0);
+      const sign = v < 0 ? "-" : "";
+      const abs = Math.abs(v);
+      if (abs >= 1e9) return sign + (abs / 1e9).toFixed(2) + "B";
+      if (abs >= 1e6) return sign + (abs / 1e6).toFixed(2) + "M";
+      if (abs >= 1e3) return sign + (abs / 1e3).toFixed(1) + "k";
+      return sign + Math.round(abs);
+    }
+
+    function fmtRowCol(slotIdx) {
+      const idx = Math.max(0, Number(slotIdx || 0));
+      return `${Math.floor(idx / 5) + 1}-${(idx % 5) + 1}`;
+    }
+
+    function fmtRowColLong(slotIdx) {
+      const idx = Math.max(0, Number(slotIdx || 0));
+      return `Satır ${Math.floor(idx / 5) + 1}, Sütun ${(idx % 5) + 1}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toastEl");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    function switchTab(tab) {
+      document.getElementById("viewSplit").classList.toggle("hidden", tab !== "split");
+      document.getElementById("viewDiag").classList.toggle("hidden", tab !== "diag");
+      document.getElementById("tabBtnSplit").classList.toggle("active", tab === "split");
+      document.getElementById("tabBtnDiag").classList.toggle("active", tab === "diag");
+    }
+
+    function ensurePlayerConfigs(count) {
+      const c = Math.max(2, Math.min(40, Number(count) || 5));
+      while (playerConfigs.length < c) {
+        playerConfigs.push({ name: `Oyuncu ${playerConfigs.length + 1}`, weight: 1.0 });
+      }
+      if (playerConfigs.length > c) {
+        playerConfigs = playerConfigs.slice(0, c);
+      }
+      renderPlayerEditor();
+    }
+
+    function renderPlayerEditor() {
+      const wrap = document.getElementById("playersEditor");
+      wrap.innerHTML = "";
+      playerConfigs.forEach((p, idx) => {
+        const row = document.createElement("div");
+        row.className = "player-row";
+        row.innerHTML = `
+          <span class="swatch" style="background:${PALETTE[idx % PALETTE.length]}"></span>
+          <input type="text" value="${escapeHtml(p.name)}" onchange="updatePlayerName(${idx}, this.value)">
+          <select onchange="updatePlayerWeight(${idx}, this.value)">
+            <option value="1" ${p.weight === 1 ? "selected" : ""}>100%</option>
+            <option value="0.75" ${p.weight === 0.75 ? "selected" : ""}>75%</option>
+            <option value="0.5" ${p.weight === 0.5 ? "selected" : ""}>50%</option>
+            <option value="0.25" ${p.weight === 0.25 ? "selected" : ""}>25%</option>
+          </select>
+        `;
+        wrap.appendChild(row);
+      });
+    }
+
+    function togglePlayerEditor() {
+      document.getElementById("playerEditorWrap").classList.toggle("hidden");
+    }
+
+    function updatePlayerName(idx, val) {
+      playerConfigs[idx].name = val.trim() || `Oyuncu ${idx + 1}`;
+      recomputeSplit();
+    }
+
+    function updatePlayerWeight(idx, val) {
+      playerConfigs[idx].weight = Number(val) || 1.0;
+      recomputeSplit();
+    }
+
+    function onPlayerCountChange() {
+      ensurePlayerConfigs(document.getElementById("playerCountInput").value);
+      recomputeSplit();
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+    }
+
+    async function fetchState() {
+      try {
+        const res = await fetch("/api/state");
+        const data = await res.json();
+        appState = data;
+        renderStatus(data);
+
+        const sig = JSON.stringify({
+          cids: data.selected_container_ids || (data.selected_container_id ? [data.selected_container_id] : []),
+          cnt: (data.items || []).length,
+          tot: data.total_est_silver,
+          slots: data.slot_count,
+          items: (data.items || []).map(i => `${i.container_id||""}:${i.object_id}:${i.slot_index}:${i.quantity}:${i.unit_est_silver}`)
+        });
+        if (sig !== lastRenderSignature) {
+          lastRenderSignature = sig;
+          await recomputeSplit();
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function renderStatus(data) {
+      const cap = data.capture || {};
+      const dot = document.getElementById("npcapDot");
+      const txt = document.getElementById("npcapText");
+      if (cap.npcap_available && cap.active_capture) {
+        dot.className = "dot ok";
+        txt.textContent = "Npcap Canlı";
+      } else if (cap.npcap_available) {
+        dot.className = "dot err";
+        txt.textContent = cap.error || "Adaptör yok";
+      } else {
+        dot.className = "dot err";
+        txt.innerHTML = `Demo / Manuel (<a href="https://npcap.com/#download" target="_blank" rel="noopener">Npcap İndir</a>)`;
+      }
+
+      const offlineBadge = document.getElementById("offlineBadge");
+      if (data.offline_mode) {
+        offlineBadge.classList.remove("hidden");
+        offlineBadge.title = data.offline_reason || "Site çevrimdışı — yerel mod çalışıyor";
+      } else {
+        offlineBadge.classList.add("hidden");
+      }
+
+      document.getElementById("nicCount").textContent = (cap.active_interfaces || []).length;
+      document.getElementById("udpCount").textContent = data.udp_packets || 0;
+      document.getElementById("photonCount").textContent = data.photon_events || 0;
+      document.getElementById("chestEventCount").textContent = data.chest_events || 0;
+      document.getElementById("encCount").textContent = data.encrypted_packets || 0;
+
+      // Render Scanned Chests Strip Directly Above Items
+      const containers = data.containers || [];
+      const selectedIDs = data.selected_container_ids && data.selected_container_ids.length
+        ? data.selected_container_ids
+        : (data.selected_container_id ? [data.selected_container_id] : []);
+
+      document.getElementById("scannedCount").textContent = containers.length ? `(${containers.length})` : "";
+      document.getElementById("mergeAllBtn").classList.toggle("hidden", containers.length < 2);
+
+      const listEl = document.getElementById("scannedChestsList");
+      if (containers.length === 0) {
+        listEl.innerHTML = `<div class="scanned-empty">Henüz taranmış sandık yok. Oyunda bir sandık açın veya Demo Yükle'ye basın.</div>`;
+      } else {
+        listEl.innerHTML = "";
+        containers.forEach(c => {
+          const isSel = selectedIDs.includes(c.id);
+          const pill = document.createElement("div");
+          pill.className = "chest-pill" + (isSel ? " active" : "");
+          pill.onclick = () => selectContainer(c.id);
+
+          let mergeBox = "";
+          if (containers.length > 1) {
+            mergeBox = `<input type="checkbox" ${isSel ? "checked" : ""} title="Birleştirmeye ekle/çıkar" onclick="event.stopPropagation(); toggleMergeContainer('${escapeHtml(c.id)}', this.checked)">`;
+          }
+
+          pill.innerHTML = `
+            ${mergeBox}
+            <span class="chest-pill-dot ${c.is_open ? "open" : ""}"></span>
+            <span style="font-size:12.5px;font-weight:600;">${escapeHtml(c.label)}</span>
+            <span class="chest-pill-meta">${c.item_count} item · ${fmtSilver(c.total_value)}</span>
+          `;
+          listEl.appendChild(pill);
+        });
+      }
+
+      // Diagnostic table
+      const tbody = document.getElementById("diagRows");
+      tbody.innerHTML = (data.recent_events || []).map(ev => `
+        <tr>
+          <td style="font-family:monospace;color:var(--muted);">${escapeHtml(ev.time)}</td>
+          <td>${escapeHtml(ev.msg_type)}</td>
+          <td style="font-family:monospace;color:var(--sky);font-weight:600;">${ev.albion_code}</td>
+          <td style="font-weight:600;">${escapeHtml(ev.event_name)}</td>
+          <td style="color:var(--muted);">${escapeHtml(ev.summary)}</td>
+        </tr>
+      `).join("");
+
+      if (!opcodesPopulated && data.opcodes) {
+        opcodesPopulated = true;
+        const o = data.opcodes;
+        document.getElementById("opAttach").value = o.attach_item_container;
+        document.getElementById("opDetach").value = o.detach_item_container;
+        document.getElementById("opNewEquip").value = o.new_equipment_item;
+        document.getElementById("opNewSimple").value = o.new_simple_item;
+        document.getElementById("opNewFurn").value = o.new_furniture_item;
+        document.getElementById("opNewJour").value = o.new_journal_item;
+        document.getElementById("opPut").value = o.inventory_put_item;
+        document.getElementById("opDel").value = o.inventory_delete_item;
+        document.getElementById("opEstUpd").value = o.estimated_market_value_update;
+      }
+    }
+
+    async function recomputeSplit() {
+      const payload = {
+        player_count: Number(document.getElementById("playerCountInput").value) || 5,
+        players: playerConfigs,
+        repair_cost: Number(document.getElementById("repairInput").value) || 0,
+        tax_percent: Number(document.getElementById("taxInput").value) || 0,
+        separate_outliers: document.getElementById("outlierToggle").checked,
+        split_stacks: document.getElementById("stackToggle").checked,
+        locked_items: lockedItems,
+        excluded_items: Array.from(excludedItems)
+      };
+      const res = await fetch("/api/split", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      lastSplit = await res.json();
+      renderSplitResult();
+    }
+
+    function renderSplitResult() {
+      if (!appState || !lastSplit) return;
+      const items = appState.items || [];
+      const slotCount = Math.max(appState.slot_count || 0, items.reduce((m, i) => Math.max(m, i.slot_index + 1), 0));
+      const grid = document.getElementById("chestGrid");
+      const emptyHint = document.getElementById("emptyChestHint");
+
+      document.getElementById("kpiGross").textContent = fmtSilver(lastSplit.gross_chest_silver);
+      document.getElementById("kpiPool").textContent = fmtSilver(lastSplit.distributable_silver);
+      document.getElementById("kpiOutlier").textContent = fmtSilver(lastSplit.outlier_silver);
+      document.getElementById("kpiImbalance").textContent = fmtSilver(lastSplit.max_imbalance);
+
+      const outBox = document.getElementById("outliersBox");
+      const outList = document.getElementById("outliersList");
+      const outliers = lastSplit.outliers || [];
+      outBox.classList.toggle("hidden", outliers.length === 0);
+      outList.innerHTML = outliers.map(o => `<span class="item-chip">[${fmtRowCol(o.slot_index)}] <strong style="font-weight:600;color:var(--text);">${escapeHtml(o.name)}</strong> (${fmtSilver(o.total_est_silver)})</span>`).join("");
+
+      const splitBox = document.getElementById("splitStacksBox");
+      const splitList = document.getElementById("splitStacksList");
+      const objAssigns = lastSplit.object_assignments || {};
+      const splitEntries = items
+        .map(it => ({ it, assign: objAssigns[it.object_id] }))
+        .filter(e => e.assign && e.assign.status === "split" && Array.isArray(e.assign.shares) && e.assign.shares.length > 0);
+      splitBox.classList.toggle("hidden", splitEntries.length === 0);
+      splitList.innerHTML = splitEntries.map(({ it, assign }) => {
+        const sharePills = assign.shares.map(sh =>
+          `<button type="button" onclick="togglePlayerFilter(${sh.player_index}, '${escapeHtml(sh.player_name)}')" class="item-chip" style="cursor:pointer;border-color:${sh.color};color:var(--text);">
+            <span style="width:7px;height:7px;border-radius:50%;background:${sh.color};display:inline-block;"></span>
+            <span>${escapeHtml(sh.player_name)}:</span>
+            <strong style="font-weight:600;color:var(--gold);">x${sh.quantity}</strong>
+          </button>`
+        ).join("");
+        return `
+          <div style="background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:8px 10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;font-size:12px;">
+              <span><span style="color:var(--muted);">[${fmtRowCol(it.slot_index)}]</span> <strong style="font-weight:600;color:var(--text);">${escapeHtml(it.name)}</strong></span>
+              <span style="color:var(--gold);font-weight:600;">Toplam x${assign.total_quantity || it.quantity}</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:5px;">${sharePills}</div>
+          </div>
+        `;
+      }).join("");
+
+      if (items.length === 0) {
+        emptyHint.classList.remove("hidden");
+        grid.innerHTML = "";
+      } else {
+        emptyHint.classList.add("hidden");
+        grid.innerHTML = "";
+
+        const groups = [];
+        const groupMap = {};
+        items.forEach(it => {
+          const cid = it.container_id || "_default";
+          if (!groupMap[cid]) {
+            groupMap[cid] = { id: cid, label: it.container_label || "", items: [] };
+            groups.push(groupMap[cid]);
+          }
+          groupMap[cid].items.push(it);
+        });
+
+        const containerMeta = {};
+        (appState.containers || []).forEach(c => { containerMeta[c.id] = c; });
+
+        const renderSlotCard = (it, s) => {
+          const div = document.createElement("div");
+          const rc = fmtRowCol(s);
+          if (!it) {
+            div.className = "slot empty";
+            div.innerHTML = `<span class="slot-num">${rc}</span>`;
+            return div;
+          }
+          const assign = (lastSplit.object_assignments || {})[it.object_id] || (lastSplit.slot_assignments || {})[s] || {};
+          let color = assign.color || "#475569";
+          let owner = assign.player_name || "-";
+          let qtyBadge = it.quantity > 1 ? `x${it.quantity}` : "";
+          let dimmed = false;
+          if (filterPlayerIdx !== null) {
+            if (assign.status === "split") {
+              const sh = (assign.shares || []).find(x => x.player_index === filterPlayerIdx);
+              if (sh) {
+                color = sh.color || color;
+                owner = `Al: x${sh.quantity}`;
+                qtyBadge = `x${sh.quantity}/${assign.total_quantity || it.quantity}`;
+              } else {
+                dimmed = true;
+              }
+            } else if (assign.player_index !== filterPlayerIdx) {
+              dimmed = true;
+            }
+          }
+          div.className = "slot" + (dimmed ? " dimmed" : "");
+          div.style.borderColor = color;
+          div.title = `${it.name} · ${fmtRowColLong(s)} · ${fmtSilver(it.total_est_silver)} (${assign.note || owner})`;
+          div.onclick = () => openItemModal(it);
+
+          const tierBadge = it.tier > 0 ? `T${it.tier}${it.enchant > 0 ? "." + it.enchant : ""}` : "ITEM";
+          div.innerHTML = `
+            <span class="slot-num">${rc}</span>
+            ${qtyBadge ? `<span class="slot-qty">${qtyBadge}</span>` : ""}
+            <div class="slot-img-wrap">
+              ${it.icon_url ? `<img src="${escapeHtml(it.icon_url)}" alt="${escapeHtml(it.name)}" onerror="this.outerHTML='<div class=slot-fallback>${tierBadge}</div>'">` : `<div class="slot-fallback">${tierBadge}</div>`}
+            </div>
+            <div class="slot-price">${fmtSilver(it.total_est_silver)}</div>
+            <div class="slot-owner" style="background:${color};">${escapeHtml(owner)}</div>
+          `;
+          return div;
+        };
+
+        groups.forEach(g => {
+          if (groups.length > 1 && g.label) {
+            const hdr = document.createElement("div");
+            hdr.style.cssText = "grid-column: 1 / -1; font-size:12.5px; font-weight:600; color:var(--gold); padding:6px 2px 3px; border-bottom:1px solid var(--border);";
+            hdr.textContent = g.label;
+            grid.appendChild(hdr);
+          }
+          const bySlot = {};
+          let maxSlot = 0;
+          g.items.forEach(it => {
+            bySlot[it.slot_index] = it;
+            if (it.slot_index + 1 > maxSlot) maxSlot = it.slot_index + 1;
+          });
+          const metaSlots = (containerMeta[g.id] && containerMeta[g.id].slot_count) || 0;
+          const groupSlots = groups.length === 1 ? Math.max(slotCount, maxSlot) : Math.max(metaSlots, maxSlot);
+          const totalCells = Math.max(groupSlots, Math.ceil(groupSlots / 5) * 5);
+          for (let s = 0; s < totalCells; s++) {
+            grid.appendChild(renderSlotCard(bySlot[s], s));
+          }
+        });
+      }
+
+      // Render player buckets
+      const bucketsEl = document.getElementById("bucketsList");
+      bucketsEl.innerHTML = "";
+      (lastSplit.buckets || []).forEach(b => {
+        const card = document.createElement("div");
+        card.className = "bucket-card" + (filterPlayerIdx === b.player_index ? " active-filter" : "");
+        card.style.borderLeftColor = b.color;
+        card.onclick = () => togglePlayerFilter(b.player_index, b.name);
+
+        let deltaTxt = "Tam Eşit";
+        let deltaColor = "var(--muted)";
+        if (b.silver_delta > 0) {
+          deltaTxt = `+${fmtSilver(b.silver_delta)} alır`;
+          deltaColor = "var(--green)";
+        } else if (b.silver_delta < 0) {
+          deltaTxt = `-${fmtSilver(-b.silver_delta)} fark öder`;
+          deltaColor = "var(--red)";
+        }
+
+        const chips = (b.items || []).map(it => {
+          const isPart = it.is_partial && it.stack_total_qty > it.quantity;
+          const qtyLabel = isPart
+            ? ` x${it.quantity}/${it.stack_total_qty}`
+            : (it.quantity > 1 ? ` x${it.quantity}` : "");
+          const splitTag = isPart ? ` <span style="font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(214,177,104,0.16);color:var(--gold);">Böl</span>` : "";
+          return `<span class="item-chip"><span style="color:var(--muted);">[${fmtRowCol(it.slot_index)}]</span> ${escapeHtml(it.name)}${qtyLabel}${splitTag} <strong style="font-weight:600;color:var(--gold);">${fmtSilver(it.total_silver)}</strong></span>`;
+        }).join("");
+
+        card.innerHTML = `
+          <div class="bucket-head">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${b.color};"></span>
+              <strong style="font-size:13.5px;font-weight:600;">${escapeHtml(b.name)}</strong>
+              <span style="font-size:11.5px;color:var(--muted);">(${(b.weight * 100).toFixed(0)}%)</span>
+            </div>
+            <div style="text-align:right;">
+              <strong style="font-size:13.5px;font-weight:600;">${fmtSilver(b.assigned_silver)}</strong>
+              <span style="font-size:11.5px;font-weight:500;margin-left:6px;color:${deltaColor};">${deltaTxt}</span>
+            </div>
+          </div>
+          <div class="bucket-items">${chips || '<span style="font-size:11.5px;color:var(--muted);">Fiziksel item atanmadı</span>'}</div>
+        `;
+        bucketsEl.appendChild(card);
+      });
+    }
+
+    function togglePlayerFilter(idx, name) {
+      if (filterPlayerIdx === idx) {
+        clearPlayerFilter();
+      } else {
+        filterPlayerIdx = idx;
+        document.getElementById("filterPlayerName").textContent = name;
+        document.getElementById("filterBadgeWrap").classList.remove("hidden");
+        renderSplitResult();
+      }
+    }
+
+    function clearPlayerFilter() {
+      filterPlayerIdx = null;
+      document.getElementById("filterBadgeWrap").classList.add("hidden");
+      renderSplitResult();
+    }
+
+    function openItemModal(it) {
+      modalObjectId = it.object_id;
+      document.getElementById("modalItemTitle").textContent = it.name;
+      document.getElementById("modalItemMeta").textContent = `${fmtRowColLong(it.slot_index)} · Adet: ${it.quantity} · ${it.unique_name}`;
+      document.getElementById("modalItemPrice").value = it.unit_est_silver;
+
+      const assign = (lastSplit?.object_assignments || {})[it.object_id];
+      const mSplitBox = document.getElementById("modalSplitBox");
+      const mSplitList = document.getElementById("modalSplitList");
+      if (assign && assign.status === "split" && Array.isArray(assign.shares) && assign.shares.length > 0) {
+        mSplitBox.classList.remove("hidden");
+        mSplitList.innerHTML = assign.shares.map(sh =>
+          `<span class="item-chip" style="border-color:${sh.color};">${escapeHtml(sh.player_name)}: <strong style="color:var(--gold);font-weight:600;">x${sh.quantity}</strong></span>`
+        ).join("");
+      } else {
+        mSplitBox.classList.add("hidden");
+        mSplitList.innerHTML = "";
+      }
+
+      const lockSel = document.getElementById("modalItemLock");
+      lockSel.innerHTML = `<option value="-1">Serbest (Otomatik Dağıt)</option>`;
+      playerConfigs.forEach((p, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = `${p.name} oyuncusuna kilitle`;
+        if (lockedItems[it.object_id] === idx) opt.selected = true;
+        lockSel.appendChild(opt);
+      });
+
+      document.getElementById("modalItemExclude").checked = excludedItems.has(it.object_id);
+      document.getElementById("itemModalBackdrop").classList.add("open");
+    }
+
+    function closeItemModal() {
+      document.getElementById("itemModalBackdrop").classList.remove("open");
+      modalObjectId = null;
+    }
+
+    async function saveItemModal() {
+      if (modalObjectId === null) return;
+      const newUnitPrice = Math.max(0, Number(document.getElementById("modalItemPrice").value) || 0);
+      const lockVal = Number(document.getElementById("modalItemLock").value);
+      const isExcl = document.getElementById("modalItemExclude").checked;
+
+      if (lockVal >= 0) lockedItems[modalObjectId] = lockVal;
+      else delete lockedItems[modalObjectId];
+
+      if (isExcl) excludedItems.add(modalObjectId);
+      else excludedItems.delete(modalObjectId);
+
+      await fetch("/api/item-price", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ object_id: modalObjectId, unit_est_silver: newUnitPrice })
+      });
+      closeItemModal();
+      lastRenderSignature = "";
+      await fetchState();
+      showToast("İtem güncellendi ve bölüşüm yenilendi.");
+    }
+
+    async function loadDemoChest() {
+      await fetch("/api/demo", { method: "POST" });
+      lastRenderSignature = "";
+      await fetchState();
+      showToast("22 itemlik Demo Sandık yüklendi!");
+    }
+
+    async function clearChests() {
+      await fetch("/api/clear", { method: "POST" });
+      lockedItems = {};
+      excludedItems.clear();
+      filterPlayerIdx = null;
+      lastRenderSignature = "";
+      await fetchState();
+      showToast("Sandık geçmişi temizlendi.");
+    }
+
+    async function selectContainer(id) {
+      if (!id) return;
+      await fetch("/api/select-container", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id })
+      });
+      lastRenderSignature = "";
+      await fetchState();
+    }
+
+    async function toggleMergeContainer(id, checked) {
+      const current = new Set(appState?.selected_container_ids || []);
+      if (checked) current.add(id);
+      else current.delete(id);
+      if (current.size === 0) {
+        showToast("En az 1 sandık seçili kalmalı.");
+        await fetchState();
+        return;
+      }
+      await fetch("/api/select-containers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: Array.from(current) })
+      });
+      lastRenderSignature = "";
+      await fetchState();
+    }
+
+    async function mergeAllContainers() {
+      const allIds = (appState?.containers || []).map(c => c.id);
+      if (allIds.length === 0) return;
+      await fetch("/api/select-containers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: allIds })
+      });
+      lastRenderSignature = "";
+      await fetchState();
+      showToast(`${allIds.length} sandık birleştirildi!`);
+    }
+
+    async function saveOpcodes(e) {
+      e.preventDefault();
+      const body = {
+        attach_item_container: Number(document.getElementById("opAttach").value),
+        detach_item_container: Number(document.getElementById("opDetach").value),
+        new_equipment_item: Number(document.getElementById("opNewEquip").value),
+        new_simple_item: Number(document.getElementById("opNewSimple").value),
+        new_furniture_item: Number(document.getElementById("opNewFurn").value),
+        new_journal_item: Number(document.getElementById("opNewJour").value),
+        inventory_put_item: Number(document.getElementById("opPut").value),
+        inventory_delete_item: Number(document.getElementById("opDel").value),
+        estimated_market_value_update: Number(document.getElementById("opEstUpd").value)
+      };
+      await fetch("/api/opcodes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      showToast("Opcode ayarları güncellendi.");
+      await fetchState();
+    }
+
+    async function copyDiscordSummary() {
+      if (!lastSplit || !lastSplit.discord_markdown) return;
+      try {
+        await navigator.clipboard.writeText(lastSplit.discord_markdown);
+        showToast("Discord özeti panoya kopyalandı!");
+      } catch {
+        prompt("Kopyalamak için Ctrl+C:", lastSplit.discord_markdown);
+      }
+    }
+
+    function downloadReceiptPng() {
+      if (!lastSplit || !lastSplit.buckets) return;
+      const buckets = lastSplit.buckets;
+      const canvas = document.createElement("canvas");
+      const width = 920;
+      const height = 160 + buckets.length * 76 + (lastSplit.outliers?.length ? 65 : 0);
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+
+      ctx.fillStyle = "#0e131d";
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = "#141b29";
+      ctx.fillRect(20, 20, width - 40, height - 40);
+      ctx.strokeStyle = "#d6b168";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 20, width - 40, height - 40);
+
+      ctx.fillStyle = "#d6b168";
+      ctx.font = "600 22px Nunito, Segoe UI, sans-serif";
+      ctx.fillText("AEGIS LOOTSPLIT — MAKBUZ", 42, 60);
+      ctx.fillStyle = "#99a6bc";
+      ctx.font = "14px Nunito, Segoe UI, sans-serif";
+      ctx.fillText(
+        `Toplam: ${fmtSilver(lastSplit.gross_chest_silver)}  |  Havuz: ${fmtSilver(lastSplit.distributable_silver)}  |  Tamir: ${fmtSilver(lastSplit.repair_cost)}  |  Vergi: ${fmtSilver(lastSplit.tax_silver)}`,
+        42, 86
+      );
+
+      let y = 114;
+      if (lastSplit.outliers && lastSplit.outliers.length > 0) {
+        ctx.fillStyle = "#b59ee0";
+        ctx.font = "600 14px Nunito, Segoe UI, sans-serif";
+        const outTxt = lastSplit.outliers.map(o => `[${fmtRowCol(o.slot_index)}] ${o.name} (${fmtSilver(o.total_est_silver)})`).join("  •  ");
+        ctx.fillText("Sat & Böl: " + outTxt.slice(0, 95), 42, y + 16);
+        y += 50;
+      }
+
+      buckets.forEach(b => {
+        ctx.fillStyle = "#192233";
+        ctx.fillRect(42, y, width - 84, 62);
+        ctx.fillStyle = b.color;
+        ctx.fillRect(42, y, 6, 62);
+
+        ctx.fillStyle = "#d7deea";
+        ctx.font = "600 15px Nunito, Segoe UI, sans-serif";
+        ctx.fillText(b.name, 60, y + 24);
+
+        const deltaTxt = b.silver_delta > 0 ? `+${fmtSilver(b.silver_delta)} alır` : (b.silver_delta < 0 ? `-${fmtSilver(-b.silver_delta)} öder` : "Tam Eşit");
+        ctx.fillStyle = "#d6b168";
+        ctx.font = "600 14px Nunito, Segoe UI, sans-serif";
+        ctx.fillText(`${fmtSilver(b.assigned_silver)} (${deltaTxt})`, width - 250, y + 24);
+
+        ctx.fillStyle = "#99a6bc";
+        ctx.font = "12px Nunito, Segoe UI, sans-serif";
+        const line = (b.items || []).map(i => `[${fmtRowCol(i.slot_index)}] ${i.name}${i.quantity > 1 ? " x" + i.quantity : ""}`).join(", ");
+        ctx.fillText(line.slice(0, 108) || "Sadece gümüş payı", 60, y + 46);
+        y += 74;
+      });
+
+      ctx.fillStyle = "#76849c";
+      ctx.font = "12px Nunito, Segoe UI, sans-serif";
+      ctx.fillText("albion-online-bot.com.tr — Yerel Protocol18 Sandık Okuyucu", 42, height - 32);
+
+      const link = document.createElement("a");
+      link.download = `aegis-lootsplit-${Date.now()}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    }
+
+    ensurePlayerConfigs(5);
+    fetchState();
+    setInterval(fetchState, 750);
+  </script>
+</body>
+</html>
