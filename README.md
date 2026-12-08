@@ -1,10 +1,10 @@
-# AEGIS Lootsplit
+# AEGIS Lootsplit — Albion Online Loot Split Tool & Live Chest Splitter
 
-Passive, zero-dependency **Albion Online Protocol18** chest reader & balanced loot splitter for **Windows, macOS, and Linux**.
+Free, passive, zero-dependency **Albion Online Protocol18** chest reader & balanced loot splitter for **Windows, macOS, and Linux**.
 
-- **Website**: https://albion-online-bot.com.tr
-- **Live Hub**: https://albion-online-bot.com.tr/lootsplit
-- **Releases**: https://github.com/hsghxfhm-boop/Albion-online-lootsplit/releases
+- **Try Live Demo & Download Center**: https://albion-online-bot.com.tr/lootsplit
+- **AEGIS Guild Platform**: https://albion-online-bot.com.tr
+- **Multi-OS Releases (Win / Mac / Linux)**: https://github.com/hsghxfhm-boop/Albion-online-lootsplit/releases/latest
 - **Discord**: https://discord.gg/FSGQNdFz9N
 
 ---
@@ -23,6 +23,7 @@ Passive, zero-dependency **Albion Online Protocol18** chest reader & balanced lo
   - **Exclusive Ingest Token**: Only the Go process that created the session holds the in-memory `ingest_token` to push chest items.
 - **Automatic Offline Fallback**: If the website is unreachable on startup (or `--offline` is passed), the client automatically starts a 100% local web UI at `http://127.0.0.1:17777`.
 - **Single-Instance Lock**: Re-launching the binary reopens the active session in your browser instead of creating a duplicate session.
+- **Startup Update Notifier**: Performs a read-only release check on startup and prompts `[U] + Enter` to open the download page when a newer version is available (`--no-update-check` to disable).
 - **Auto System Language (TR / EN)**: Automatically matches system language or accepts `--lang tr` / `--lang en`.
 
 ---
@@ -60,6 +61,7 @@ sudo ./aegis-lootsplit-macos-arm64
 | `--port` | `17777` | Local HTTP UI port for offline mode |
 | `--no-browser` | `false` | Do not auto-open the browser on startup |
 | `--no-npcap` | `false` | Skip the interactive Npcap check prompt |
+| `--no-update-check` | `false` | Disable background update check on startup |
 | `--iface` | `""` | Capture only a specific network adapter name/description |
 | `--opcodes` | `opcodes.json` | Optional Photon EventCode override file |
 | `--api-url` | `https://albion-online-bot.com.tr` | Custom live backend base URL |
